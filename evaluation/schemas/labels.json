@@ -1,0 +1,29 @@
+{
+  "dataset_version": "0.1.0",
+  "coordinate_system": "xyxy_top_left_original_pixels",
+  "frame_index_base": 1,
+  "splits": ["train", "validation", "test", "historical"],
+  "sources": ["planned", "owned", "public", "historical"],
+  "classes": ["person", "bicycle", "car", "motorcycle", "bus", "truck"],
+  "lane_membership": ["IN_LANE", "OUT_LANE", "UNDETERMINABLE"],
+  "approach_labels": [
+    "APPARENT_APPROACH",
+    "APPARENT_RECESSION",
+    "APPARENT_STABLE",
+    "UNCERTAIN"
+  ],
+  "occlusion": ["none", "partial", "heavy"],
+  "truncation": ["none", "edge"],
+  "difficulty": ["normal", "difficult"],
+  "kinds": ["object", "ignore_region"],
+  "label_origins": [
+    "manual",
+    "interpolated_pending",
+    "model_assisted_pending",
+    "adjudicated"
+  ],
+  "evaluation_origins": ["manual", "adjudicated"],
+  "sampling_bins": 6,
+  "sampling_per_bin": 10,
+  "sampling_seed": 20261122
+}

@@ -13,3 +13,11 @@ runs/
 *.onnx
 
 data/evaluation/roadvision_v1/images/
+
+# Independent-benchmark media and full exports stay local.
+evaluation/local/
+data/evaluation/**/videos/
+data/evaluation/**/frames/
+data/evaluation/**/images/
+data/evaluation/**/cvat/
+data/evaluation/**/exports/

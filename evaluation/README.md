@@ -1,0 +1,87 @@
+# Independent perception evaluation
+
+This directory defines the next RoadVision benchmark. It does not replace the Phase 7 audit, and it does not contain videos.
+
+Phase 7 measured one local drive, `data/videos/test_drive.mp4`, with 1,728 frames. `scripts/create_evaluation_dataset.py` drew 60 timeline-stratified frames with seed 42 and then added 20 challenge frames from the system's own events, crowded frames, and `UNKNOWN` lane labels. Twenty-four frames are marked reviewed. The annotation file has 58 boxes on 25 frames, all of them `car` or `truck`, and frame 581 is annotated without a reviewed flag. Some boxes were edited after the predictions were on screen. Lane labels in that file use `UNKNOWN`, which is also the software's refusal label. Object ids restart every frame, so they are not tracks.
+
+From that audit, class-aware matching at IoU 0.50 produced a detection F1 of 0.8387 on 20 random frames. That number is precision, recall, and F1 at one threshold. It is not mAP. Lane association on the matched random boxes was 18.9% strict accuracy, 27.0% definite coverage, and 70.0% selective accuracy, with most matched boxes left `UNKNOWN` by the software. Tracking continuity came from the system's own ids. No identity ground truth exists, so IDF1 and HOTA were not measured. All eight evidence episodes were visually uncertain, and the review looked only at episodes the system had already emitted.
+
+Those figures stay historical. The scripts that produced them can still compute an IoU and a greedy class-aware match. They read the old `UNKNOWN` lane field and the old single-video paths, so they are not the scorer for this benchmark.
+
+## Dataset to collect
+
+Collect 6 sequences from independent drives, inside the proposed range of 5 to 8. Aim for about 60 detection frames each, 360 frames in total, inside the proposed range of 300 to 500. Add 4 tracking segments of 90 frames, about 3 seconds at 30 fps, inside the proposed range of 3 to 5 segments. The example manifest is this plan with `source=planned`. It is not a claim that the files exist.
+
+Cover more than one condition across the six drives: highway daylight, urban daylight, a junction, dusk or rain, and dense following traffic. The local reference drive is not one of the six. If it is listed at all, its split is `historical`.
+
+## Split
+
+Assign whole `recording_group` values, never individual frames. Two files share a group when they come from the same continuous capture or from the same camera with less than 60 seconds between them. A group has one split. The validator rejects a group that appears in two.
+
+The initial quota is 2 test, 2 validation, and 2 train sequences. Freeze the test groups, their frame counts, and their sampled indexes before running RoadVision on them. Do not move a group after that freeze. Test footage is not used to change a threshold or choose a model.
+
+Detection frames, once a video is frozen, come from `stratified_frame_indices` in `evaluation/tools/validate_evaluation.py`. The reserved seed is `20261122`, using Python's `random.Random`, 6 timeline bins, and 10 frames per bin. Exclude the tracking window. The function does not use NumPy, because a NumPy seed would not reproduce these indexes.
+
+## Where footage may come from
+
+The primary source is video recorded for this project. Keep faces, plates, and private property in mind, and keep the files out of Git.
+
+These public sets are candidates only. Confirm the current license, the redistribution rules, and the actual label fields on the files you would download before using any of them.
+
+| Candidate | Why it is relevant | What to verify |
+|---|---|---|
+| BDD100K | Driving video, boxes, and lane markings | Current Berkeley terms. Whether the files include identity tracks and any ego-lane attribute. They do not already use this protocol. |
+| KITTI Tracking | Boxes and track ids on driving video | The commonly cited terms are CC BY-NC-SA. Confirm the download you use. There is no ego-lane membership label. |
+| nuScenes | Camera images with tracked objects | Non-commercial and commercial terms differ. A 3D box is not one of these 2D lane labels. |
+| Waymo Open Dataset | Large driving set with 2D boxes and tracks | The research license and any restriction on derived benchmarks. Ego-lane membership is not the published label. |
+| CULane, TuSimple, CurveLanes | Lane markings | Useful for lane geometry, not for vehicle detection or tracking. |
+| MOTChallenge | Public tracking scores | Mostly pedestrians, and the usual terms restrict commercial use. A weak fit for an ego-lane driving benchmark. |
+
+## Metrics
+
+Score only rows whose `label_origin` is `manual` or `adjudicated`. If that box began as an interpolation or a model proposal, the pending row stays in the version history, and a reviewer has verified the box on the raw frame with the proposal hidden. A rewritten origin with no remaining provenance is not ground truth.
+
+Precision, recall, average precision, and mean average precision use class-aware one-to-one matching at IoU 0.50. They require every evaluated frame to box every eligible object, and they require the ignore region for every excluded object that would otherwise create a false positive. Eligible objects are the six road-user classes that are identifiable and at least 16 pixels on the shorter side. Ignore regions count as neither positives nor false positives. Report per-class counts at the current confidence of 0.25, and keep the detector scores when computing AP50 or mAP50:95. A frame that marks only the obvious vehicles does not support those metrics.
+
+Tracking metrics are HOTA, IDF1, identity switches, and fragmentations. Compute them only on a tracking window in which every frame is human-verified. Keyframe-only labels make those numbers look like identity errors when they are really missing boxes.
+
+Lane association, on matched boxes whose ground truth is `IN_LANE` or `OUT_LANE`:
+
+- Strict accuracy counts a predicted `UNKNOWN` as wrong.
+- Definite coverage is the fraction of those boxes where the prediction is `IN_LANE` or `OUT_LANE`.
+- Selective accuracy is the accuracy inside that definite subset.
+- The confusion matrix has ground-truth rows `IN_LANE`, `OUT_LANE`, and `UNDETERMINABLE`, and prediction columns `IN_LANE`, `OUT_LANE`, and `UNKNOWN`. The `UNDETERMINABLE` row is reported and is not an error.
+
+The current associator has no confidence score, so there is no accuracy-versus-coverage curve to draw. Publish the single operating point. A curve waits until a real score exists.
+
+Apparent approach is agreement between the human label and the system's image-space state on frames where the human label is present and is not `UNCERTAIN`. Report the `UNCERTAIN` rate beside the agreement. Where a whole segment was reviewed, temporal overlap can match human apparent-approach intervals to system episodes. Reviewing only the system's episodes does not measure recall. None of these figures is a collision-warning accuracy or a calibrated time to contact.
+
+## Layout
+
+```text
+evaluation/
+    README.md
+    annotation_protocol.md
+    dataset_manifest.example.csv
+    annotations.example.csv
+    schemas/labels.json
+    tools/validate_evaluation.py
+```
+
+Videos, extracted frames, and CVAT exports stay outside Git. `.gitignore` ignores `evaluation/local/` and the video, frame, image, and export folders under `data/evaluation/`. The small Phase 7 CSVs that are already tracked stay where they are. Their images were already ignored.
+
+Check the example tables with:
+
+```bash
+python evaluation/tools/validate_evaluation.py \
+    evaluation/dataset_manifest.example.csv \
+    evaluation/annotations.example.csv
+```
+
+## Decisions still open
+
+- Who records the six drives, and which cities or road types are actually available.
+- Whether any public candidate survives the license check.
+- The anonymized annotator ids and who performs adjudication.
+- Whether the 90-frame tracking windows should grow after a timed pilot.
+- When, if ever, to compute the first mAP or HOTA number. The tables have to be collected and frozen first.
