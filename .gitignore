@@ -21,3 +21,6 @@ data/evaluation/**/frames/
 data/evaluation/**/images/
 data/evaluation/**/cvat/
 data/evaluation/**/exports/
+data/evaluation/raw/
+data/evaluation/prepared/
+data/evaluation/pilot/

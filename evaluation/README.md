@@ -56,6 +56,41 @@ The current associator has no confidence score, so there is no accuracy-versus-c
 
 Apparent approach is agreement between the human label and the system's image-space state on frames where the human label is present and is not `UNCERTAIN`. Report the `UNCERTAIN` rate beside the agreement. Where a whole segment was reviewed, temporal overlap can match human apparent-approach intervals to system episodes. Reviewing only the system's episodes does not measure recall. None of these figures is a collision-warning accuracy or a calibrated time to contact.
 
+## Prepare frames for annotation
+
+The preparation command reads a manifest and a source video. It checks the id, the recording group, the split, the resolution, the frame count, and the frame rate. It hashes the file, samples 60 detection frames, and copies the manifest's tracking window. It does not run RoadVision, and it does not draw boxes.
+
+```bash
+python evaluation/tools/prepare_dataset.py \
+    --manifest path/to/manifest.csv \
+    --video rv-seq-01=data/evaluation/raw/rv-seq-01.mp4 \
+    --output data/evaluation/prepared
+```
+
+A sources table with columns `video_id,path` can replace repeated `--video` arguments. `--only rv-seq-01` prepares one row. An existing output directory is left untouched unless `--overwrite` is set. A sequence that cannot supply six bins of ten frames, after the tracking window is removed, stops with an error. The policy is not shortened to fit.
+
+The local reference drive is a workflow pilot only. Its split in `evaluation/pilot_manifest.csv` is `historical`, and the window 200–289 is a fixed 90-frame offset, not a window chosen from model output.
+
+```bash
+python evaluation/tools/prepare_dataset.py \
+    --manifest evaluation/pilot_manifest.csv \
+    --video rv-historical-01=data/videos/test_drive.mp4 \
+    --output data/evaluation/pilot
+```
+
+Each sequence directory contains `detection_frames/`, `tracking/frames/`, a tracking MP4, `extraction_manifest.csv`, and `source_metadata.json`. Image names embed the 1-based source frame, zero-padded so a sorted upload keeps source order. The same command on the same file produces the same source indexes. `source_metadata.json` records the seed, the bin count, the excluded frames, and the SHA-256 of the source.
+
+### CVAT
+
+Create two tasks per sequence.
+
+- Detection: import `detection_frames/` as images. The filenames sort in source-frame order. CVAT numbers those images from 0. `extraction_manifest.csv` maps that CVAT index to `source_frame`, which is the RoadVision frame.
+- Tracking: import `tracking/<video_id>_source_<start>-<end>.mp4`, or the PNGs in `tracking/frames/` if you want frames that were not re-encoded. CVAT frame 0 is `tracking_start_frame`. CVAT frame `k` is source frame `tracking_start_frame + k`.
+
+Leave automatic detectors off for any task whose split is `test`. Export CVAT for video 1.1. Add 1 to a detection image's CVAT index only through the manifest map, because those images are not consecutive source frames. For the tracking clip, add `tracking_start_frame` to the CVAT index. Keep the pending provenance rows described in the annotation protocol.
+
+Raw videos, extracted frames, and exports stay in the ignored `data/evaluation/raw/`, `prepared/`, and `pilot/` directories. Recordings can show faces, plates, and private property. Keep them on access-controlled storage, do not commit them, and do not treat possession of a file as permission to redistribute it. Delete the copies when the annotation project no longer needs them. Choose and freeze test sequences before opening any model output on them.
+
 ## Layout
 
 ```text
@@ -64,8 +99,10 @@ evaluation/
     annotation_protocol.md
     dataset_manifest.example.csv
     annotations.example.csv
+    pilot_manifest.csv
     schemas/labels.json
     tools/validate_evaluation.py
+    tools/prepare_dataset.py
 ```
 
 Videos, extracted frames, and CVAT exports stay outside Git. `.gitignore` ignores `evaluation/local/` and the video, frame, image, and export folders under `data/evaluation/`. The small Phase 7 CSVs that are already tracked stay where they are. Their images were already ignored.
