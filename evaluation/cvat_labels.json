@@ -1,0 +1,218 @@
+[
+  {
+    "name": "person",
+    "type": "rectangle",
+    "color": "#33ddff",
+    "attributes": [
+      {
+        "name": "lane_membership",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "IN_LANE", "OUT_LANE", "UNDETERMINABLE"]
+      },
+      {
+        "name": "occlusion",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "partial", "heavy"]
+      },
+      {
+        "name": "truncation",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "edge"]
+      },
+      {
+        "name": "difficulty",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "normal", "difficult"]
+      }
+    ]
+  },
+  {
+    "name": "bicycle",
+    "type": "rectangle",
+    "color": "#fa3253",
+    "attributes": [
+      {
+        "name": "lane_membership",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "IN_LANE", "OUT_LANE", "UNDETERMINABLE"]
+      },
+      {
+        "name": "occlusion",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "partial", "heavy"]
+      },
+      {
+        "name": "truncation",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "edge"]
+      },
+      {
+        "name": "difficulty",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "normal", "difficult"]
+      }
+    ]
+  },
+  {
+    "name": "car",
+    "type": "rectangle",
+    "color": "#34d1b7",
+    "attributes": [
+      {
+        "name": "lane_membership",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "IN_LANE", "OUT_LANE", "UNDETERMINABLE"]
+      },
+      {
+        "name": "occlusion",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "partial", "heavy"]
+      },
+      {
+        "name": "truncation",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "edge"]
+      },
+      {
+        "name": "difficulty",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "normal", "difficult"]
+      }
+    ]
+  },
+  {
+    "name": "motorcycle",
+    "type": "rectangle",
+    "color": "#ff007c",
+    "attributes": [
+      {
+        "name": "lane_membership",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "IN_LANE", "OUT_LANE", "UNDETERMINABLE"]
+      },
+      {
+        "name": "occlusion",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "partial", "heavy"]
+      },
+      {
+        "name": "truncation",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "edge"]
+      },
+      {
+        "name": "difficulty",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "normal", "difficult"]
+      }
+    ]
+  },
+  {
+    "name": "bus",
+    "type": "rectangle",
+    "color": "#ff6037",
+    "attributes": [
+      {
+        "name": "lane_membership",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "IN_LANE", "OUT_LANE", "UNDETERMINABLE"]
+      },
+      {
+        "name": "occlusion",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "partial", "heavy"]
+      },
+      {
+        "name": "truncation",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "edge"]
+      },
+      {
+        "name": "difficulty",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "normal", "difficult"]
+      }
+    ]
+  },
+  {
+    "name": "truck",
+    "type": "rectangle",
+    "color": "#24b353",
+    "attributes": [
+      {
+        "name": "lane_membership",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "IN_LANE", "OUT_LANE", "UNDETERMINABLE"]
+      },
+      {
+        "name": "occlusion",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "partial", "heavy"]
+      },
+      {
+        "name": "truncation",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "none", "edge"]
+      },
+      {
+        "name": "difficulty",
+        "mutable": true,
+        "input_type": "select",
+        "default_value": "__undefined__",
+        "values": ["__undefined__", "normal", "difficult"]
+      }
+    ]
+  },
+  {
+    "name": "ignore",
+    "type": "rectangle",
+    "color": "#808080",
+    "attributes": []
+  }
+]

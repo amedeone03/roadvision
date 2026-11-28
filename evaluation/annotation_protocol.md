@@ -125,8 +125,8 @@ Derived tables for this repository:
 
 Conversion rules:
 
-- CVAT frame ids are 0-based. Add 1 before writing `frame_index`.
-- Convert `xtl, ytl, xbr, ybr` to `x1, y1, x2, y2` and clip to the frame. A box that still falls outside the frame is an error, not a silent drop.
-- A shape with `outside=1` or `keyframe=0` that has not passed the raw-frame check is `interpolated_pending`.
+- CVAT frame ids are 0-based. `frame_index` is the extraction manifest's `source_frame` for that `cvat_frame`, not the CVAT index plus one. Adding one is right only when the uploaded sequence begins at source frame 1. A tracking clip that begins at `tracking_start_frame` maps CVAT frame `k` to source frame `tracking_start_frame + k`.
+- Convert `xtl, ytl, xbr, ybr` to `x1, y1, x2, y2`. Do not clip a box into the frame. A box that extends outside the frame is an error.
+- A shape with `outside=1` is a track state, not a positive box. A shape with `keyframe=0` that has not passed the raw-frame check is `interpolated_pending`.
 - A shape created by an automatic tool is `model_assisted_pending` until a second person verifies it on the raw frame. The pending row stays in the version history.
 - Map the MOT derived file as `frame, track_id, x, y, width, height, 1, class_id, visibility`. `frame` is already 1-based. `visibility` is `1`, `0.5`, or `0.2` for occlusion `none`, `partial`, and `heavy`. Ignore regions are omitted from the MOT file and retained in the CSV.

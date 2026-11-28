@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<annotations>
+  <version>1.1</version>
+  <meta>
+    <task>
+      <mode>annotation</mode>
+      <size>3</size>
+    </task>
+  </meta>
+  <image id="0" name="rv-synth-01_source_000010.png" width="100" height="100">
+    <box label="Car" occluded="0" xtl="10" ytl="10" xbr="40" ybr="40">
+      <attribute name="lane_membership">IN_LANE</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+    <box label="ignore" occluded="0" xtl="50" ytl="50" xbr="80" ybr="80"/>
+    <box label="traffic_light" occluded="0" xtl="1" ytl="1" xbr="5" ybr="5">
+      <attribute name="lane_membership">OUT_LANE</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+    <box label="car" occluded="0" xtl="5" ytl="5" xbr="15" ybr="20">
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+    <box label="car" occluded="0" xtl="60" ytl="10" xbr="150" ybr="40">
+      <attribute name="lane_membership">OUT_LANE</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+  </image>
+  <image id="5" name="rv-synth-01_source_000040.png" width="100" height="100">
+    <box label="car" occluded="0" xtl="10" ytl="10" xbr="20" ybr="20">
+      <attribute name="lane_membership">OUT_LANE</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+  </image>
+  <image id="2" name="not_in_manifest.png" width="100" height="100">
+    <box label="car" occluded="0" xtl="10" ytl="10" xbr="20" ybr="20">
+      <attribute name="lane_membership">IN_LANE</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+  </image>
+</annotations>

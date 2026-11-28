@@ -82,10 +82,10 @@ Each sequence directory contains `detection_frames/`, `tracking/frames/`, a trac
 
 ### CVAT
 
-Create two tasks per sequence.
+The task setup, the export choice, and the import command are in [the CVAT workflow](cvat_workflow.md). The 20-frame tracking pilot is in [the tracking pilot](tracking_pilot.md). In short, create two tasks per sequence.
 
 - Detection: import `detection_frames/` as images. The filenames sort in source-frame order. CVAT numbers those images from 0. `extraction_manifest.csv` maps that CVAT index to `source_frame`, which is the RoadVision frame.
-- Tracking: import `tracking/<video_id>_source_<start>-<end>.mp4`, or the PNGs in `tracking/frames/` if you want frames that were not re-encoded. CVAT frame 0 is `tracking_start_frame`. CVAT frame `k` is source frame `tracking_start_frame + k`.
+- Tracking: current CVAT makes a PNG upload an annotation task and a video upload an interpolation task. Persistent tracks need interpolation mode. The 20-frame pilot video is described in [the tracking pilot](tracking_pilot.md). The PNGs remain the frames to judge. The 90-frame extraction clip is a separate re-encoded file. The importer reads `cvat_frame` from the extraction manifest. For a task that starts at the manifest's tracking start, CVAT frame 0 is `tracking_start_frame` and CVAT frame `k` is source frame `tracking_start_frame + k`.
 
 Leave automatic detectors off for any task whose split is `test`. Export CVAT for video 1.1. Add 1 to a detection image's CVAT index only through the manifest map, because those images are not consecutive source frames. For the tracking clip, add `tracking_start_frame` to the CVAT index. Keep the pending provenance rows described in the annotation protocol.
 
@@ -101,8 +101,14 @@ evaluation/
     annotations.example.csv
     pilot_manifest.csv
     schemas/labels.json
+    cvat_workflow.md
+    tracking_pilot.md
+    fixtures/
     tools/validate_evaluation.py
     tools/prepare_dataset.py
+    tools/import_cvat.py
+    tools/prepare_tracking_pilot.py
+    tools/report_tracking_qc.py
 ```
 
 Videos, extracted frames, and CVAT exports stay outside Git. `.gitignore` ignores `evaluation/local/` and the video, frame, image, and export folders under `data/evaluation/`. The small Phase 7 CSVs that are already tracked stay where they are. Their images were already ignored.
