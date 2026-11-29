@@ -1,9 +1,15 @@
-"""Turn source videos into detection frames and tracking clips.
+"""Turn source videos or ordered image folders into detection frames and tracking clips.
 
 The sampler is the Phase 1.1 policy: six timeline bins, ten frames
 each, Python's ``random.Random``, and the seed recorded on the
-manifest. Tracking-window frames are excluded. This tool does not
-run RoadVision and does not invent labels.
+manifest. Tracking-window frames are excluded. An optional evaluation
+interval limits which source frames the bins divide. The stored frame
+numbers remain the original source indexes. A video's frame rate is
+read from the container. A raw HEVC stream that the decoder reports
+at 25 fps uses the manifest's 20 Hz dataset rate instead of that
+fallback. An image folder has no clock, so its frame rate stays the
+rate declared on the manifest. PNG and JPEG frames are copied as
+bytes. This tool does not run RoadVision and does not invent labels.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ import cv2
 TOOLS = Path(__file__).resolve().parent
 SCHEMA_PATH = TOOLS / "validate_evaluation.py"
 FPS_TOLERANCE = 0.05
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
 MANIFEST_FIELDS = (
     "video_id",
     "recording_group",
@@ -52,6 +59,59 @@ def _schema():
     sys.modules["validate_evaluation"] = module
     spec.loader.exec_module(module)
     return module
+
+
+def image_files(path: Path) -> list[Path]:
+    """Return image files in lexicographic filename order.
+
+    KITTI-style names such as ``000000.png`` sort in capture order.
+    A folder whose names do not sort that way is not reordered here.
+    """
+
+    if not path.is_dir():
+        raise PreparationError(f"{path} is not an image folder")
+    files = [
+        item for item in path.iterdir()
+        if item.is_file() and item.suffix.lower() in IMAGE_SUFFIXES
+    ]
+    if not files:
+        raise PreparationError(f"{path} does not contain PNG or JPEG frames")
+    return sorted(files, key=lambda item: item.name)
+
+
+def directory_sha256(files: list[Path]) -> str:
+    """Hash filenames and bytes in the order ``image_files`` returns."""
+
+    digest = hashlib.sha256()
+    for file in files:
+        digest.update(file.name.encode("utf-8"))
+        digest.update(b"\0")
+        with file.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+    return digest.hexdigest()
+
+
+def resolved_playback_fps(measured_fps: float, declared_fps: float, suffix: str) -> tuple[float, str]:
+    """Return the rate used for timestamps and where that rate came from.
+
+    A container whose rate matches the manifest is ``container``.
+    Elementary HEVC often has no timing, and decoders then report 25 fps.
+    comma2k19's road camera is 20 Hz, so that pair is ``dataset_nominal``.
+    """
+
+    if measured_fps > 0 and abs(measured_fps - declared_fps) <= FPS_TOLERANCE:
+        return measured_fps, "container"
+    raw_hevc_fallback = (
+        suffix.lower() == ".hevc"
+        and abs(measured_fps - 25.0) <= FPS_TOLERANCE
+        and abs(declared_fps - 20.0) <= FPS_TOLERANCE
+    )
+    if raw_hevc_fallback:
+        return declared_fps, "dataset_nominal"
+    raise PreparationError(
+        f"measured frame rate {measured_fps} does not match manifest fps {declared_fps}"
+    )
 
 
 def file_sha256(path: Path) -> str:
@@ -132,7 +192,9 @@ def prepare_dataset(
     resolved: dict[str, Path] = {}
     for row in selected:
         path = sources[row["video_id"]].expanduser().resolve()
-        if not path.is_file():
+        if path.is_dir():
+            image_files(path)
+        elif not path.is_file():
             raise PreparationError(f"{row['video_id']}: source video does not exist: {path}")
         owner = resolved.get(str(path))
         if owner is not None:
@@ -166,6 +228,7 @@ def _prepare_one(row, source: Path, output_dir: Path, labels, schema, *, overwri
     start = int(row["tracking_start_frame"])
     end = int(row["tracking_end_frame"])
     excluded = tuple(range(start, end + 1)) if start else ()
+    interval = schema.evaluation_interval(row)
     try:
         detection_frames = schema.stratified_frame_indices(
             int(row["frame_count"]),
@@ -173,6 +236,7 @@ def _prepare_one(row, source: Path, output_dir: Path, labels, schema, *, overwri
             bins=int(labels["sampling_bins"]),
             per_bin=int(labels["sampling_per_bin"]),
             exclude=excluded,
+            interval=interval,
         )
     except ValueError as exc:
         raise PreparationError(
@@ -185,20 +249,27 @@ def _prepare_one(row, source: Path, output_dir: Path, labels, schema, *, overwri
         raise PreparationError(
             f"{video_id}: detection sampling included a tracking-window frame"
         )
-    checksum = file_sha256(source)
+    if source.is_dir():
+        frames = image_files(source)
+        checksum = directory_sha256(frames)
+    else:
+        frames = None
+        checksum = file_sha256(source)
     destination = output_dir / video_id
     temporary = output_dir / f".{video_id}.partial"
     if temporary.exists():
         shutil.rmtree(temporary)
     temporary.mkdir(parents=True)
     try:
-        metadata = _extract(
+        extractor = _extract_images if frames is not None else _extract
+        metadata = extractor(
             row,
-            source,
+            source if frames is None else frames,
             temporary,
             detection_frames,
             checksum,
             labels,
+            interval,
         )
         (temporary / "source_metadata.json").write_text(
             json.dumps(metadata, indent=2, sort_keys=True) + "\n",
@@ -213,7 +284,7 @@ def _prepare_one(row, source: Path, output_dir: Path, labels, schema, *, overwri
     return destination
 
 
-def _extract(row, source, directory, detection_frames, checksum, labels) -> dict:
+def _extract(row, source, directory, detection_frames, checksum, labels, interval) -> dict:
     video_id = row["video_id"]
     start = int(row["tracking_start_frame"])
     end = int(row["tracking_end_frame"])
@@ -222,12 +293,13 @@ def _extract(row, source, directory, detection_frames, checksum, labels) -> dict
         raise PreparationError(f"{video_id}: cannot read source video {source}")
     measured_fps = float(capture.get(cv2.CAP_PROP_FPS))
     declared_fps = float(row["fps"])
-    if measured_fps <= 0 or abs(measured_fps - declared_fps) > FPS_TOLERANCE:
-        capture.release()
-        raise PreparationError(
-            f"{video_id}: measured frame rate {measured_fps} does not match "
-            f"manifest fps {declared_fps}"
+    try:
+        playback_fps, fps_source = resolved_playback_fps(
+            measured_fps, declared_fps, source.suffix
         )
+    except PreparationError as exc:
+        capture.release()
+        raise PreparationError(f"{video_id}: {exc}") from exc
     wanted = set(detection_frames)
     if start:
         wanted.update(range(start, end + 1))
@@ -267,7 +339,7 @@ def _extract(row, source, directory, detection_frames, checksum, labels) -> dict
                     writer = cv2.VideoWriter(
                         str(directory / "tracking" / clip_name),
                         cv2.VideoWriter_fourcc(*"mp4v"),
-                        measured_fps,
+                        playback_fps,
                         (width, height),
                     )
                     if not writer.isOpened():
@@ -295,13 +367,14 @@ def _extract(row, source, directory, detection_frames, checksum, labels) -> dict
         raise PreparationError(
             f"{video_id}: could not read source frames {missing[:5]}"
         )
-    rows = _manifest_rows(row, detection_frames, found, checksum, measured_fps, clip_name)
+    rows = _manifest_rows(row, detection_frames, found, checksum, playback_fps, clip_name, ".png")
     _write_table(directory / "extraction_manifest.csv", rows)
-    duration = index / measured_fps
+    duration = index / playback_fps
+    first, last = interval if interval is not None else (1, index)
     return {
         "dataset_version": row["dataset_version"],
         "duration_seconds": round(duration, 6),
-        "fps": measured_fps,
+        "fps": playback_fps,
         "frame_count": index,
         "height": int(row["height"]),
         "recording_group": row["recording_group"],
@@ -312,8 +385,12 @@ def _extract(row, source, directory, detection_frames, checksum, labels) -> dict
             "per_bin": int(labels["sampling_per_bin"]),
             "rng": "random.Random",
             "seed": int(row["sampling_seed"]),
+            "timeline_first_source_frame": first,
+            "timeline_last_source_frame": last,
         },
         "source_path": str(source),
+        "container_fps": measured_fps,
+        "fps_source": fps_source,
         "source_sha256": checksum,
         "split": row["split"],
         "tracking": None
@@ -330,7 +407,118 @@ def _extract(row, source, directory, detection_frames, checksum, labels) -> dict
     }
 
 
-def _manifest_rows(row, detection_frames, found, checksum, fps, clip_name):
+def _extract_images(row, files, directory, detection_frames, checksum, labels, interval) -> dict:
+    """Copy ordered PNG or JPEG frames. The folder does not measure fps."""
+
+    video_id = row["video_id"]
+    start = int(row["tracking_start_frame"])
+    end = int(row["tracking_end_frame"])
+    declared_count = int(row["frame_count"])
+    extension = files[0].suffix.lower()
+    if any(file.suffix.lower() != extension for file in files):
+        raise PreparationError(f"{video_id}: an image folder must use one extension")
+    if len(files) != declared_count:
+        raise PreparationError(
+            f"{video_id}: the image folder has {len(files)} frames, "
+            f"but the manifest says {declared_count}"
+        )
+    declared_fps = float(row["fps"])
+    wanted = set(detection_frames)
+    if start:
+        wanted.update(range(start, end + 1))
+    sample = cv2.imread(str(files[0]), cv2.IMREAD_COLOR)
+    if sample is None:
+        raise PreparationError(f"{video_id}: cannot read {files[0].name}")
+    height, width = sample.shape[:2]
+    if width != int(row["width"]) or height != int(row["height"]):
+        raise PreparationError(
+            f"{video_id}: measured resolution {width}x{height} does not match "
+            f"manifest {row['width']}x{row['height']}"
+        )
+    detection_dir = directory / "detection_frames"
+    tracking_dir = directory / "tracking" / "frames"
+    detection_dir.mkdir()
+    if start:
+        tracking_dir.mkdir(parents=True)
+    clip_name = ""
+    writer = None
+    found: dict[int, tuple[int, int]] = {}
+    try:
+        for index, source_file in enumerate(files, start=1):
+            if index not in wanted:
+                continue
+            image = cv2.imread(str(source_file), cv2.IMREAD_COLOR)
+            if image is None or image.shape[1] != width or image.shape[0] != height:
+                raise PreparationError(
+                    f"{video_id}: {source_file.name} is not a {width}x{height} frame"
+                )
+            if index in detection_frames:
+                destination = detection_dir / f"{video_id}_source_{index:06d}{source_file.suffix.lower()}"
+                shutil.copyfile(source_file, destination)
+            if start and start <= index <= end:
+                destination = tracking_dir / f"{video_id}_source_{index:06d}{source_file.suffix.lower()}"
+                shutil.copyfile(source_file, destination)
+                if writer is None:
+                    clip_name = f"{video_id}_source_{start:06d}-{end:06d}.mp4"
+                    writer = cv2.VideoWriter(
+                        str(directory / "tracking" / clip_name),
+                        cv2.VideoWriter_fourcc(*"mp4v"),
+                        declared_fps,
+                        (width, height),
+                    )
+                    if not writer.isOpened():
+                        raise PreparationError(f"{video_id}: could not write the tracking clip")
+                writer.write(image)
+            found[index] = (width, height)
+    finally:
+        if writer is not None:
+            writer.release()
+    missing = sorted(wanted - set(found))
+    if missing:
+        raise PreparationError(f"{video_id}: could not read source frames {missing[:5]}")
+    rows = _manifest_rows(
+        row, detection_frames, found, checksum, declared_fps, clip_name, extension
+    )
+    _write_table(directory / "extraction_manifest.csv", rows)
+    metadata = {
+        "dataset_version": row["dataset_version"],
+        "duration_seconds": round(declared_count / declared_fps, 6),
+        "fps": declared_fps,
+        "fps_source": "manifest",
+        "frame_count": declared_count,
+        "height": int(row["height"]),
+        "recording_group": row["recording_group"],
+        "sampling": {
+            "bins": int(labels["sampling_bins"]),
+            "detection_source_frames": detection_frames,
+            "excluded_source_frames": list(range(start, end + 1)) if start else [],
+            "per_bin": int(labels["sampling_per_bin"]),
+            "rng": "random.Random",
+            "seed": int(row["sampling_seed"]),
+            "timeline_first_source_frame": 1 if interval is None else interval[0],
+            "timeline_last_source_frame": declared_count if interval is None else interval[1],
+        },
+        "source_kind": "image_sequence",
+        "source_path": str(files[0].parent),
+        "source_sha256": checksum,
+        "split": row["split"],
+        "tracking": None
+        if not start
+        else {
+            "clip_filename": f"tracking/{clip_name}",
+            "clip_note": "The MP4 is a preview. The copied frames are the pictures to judge.",
+            "cvat_frame_zero_is_source_frame": start,
+            "length_frames": end - start + 1,
+            "source_end_frame": end,
+            "source_start_frame": start,
+        },
+        "video_id": video_id,
+        "width": int(row["width"]),
+    }
+    return metadata
+
+
+def _manifest_rows(row, detection_frames, found, checksum, fps, clip_name, extension):
     records = []
     start = int(row["tracking_start_frame"])
     for source_frame, cvat_frame in detection_cvat_frames(detection_frames):
@@ -341,7 +529,7 @@ def _manifest_rows(row, detection_frames, found, checksum, fps, clip_name):
                 "detection",
                 source_frame,
                 cvat_frame,
-                f"detection_frames/{row['video_id']}_source_{source_frame:06d}.png",
+                f"detection_frames/{row['video_id']}_source_{source_frame:06d}{extension}",
                 "",
                 width,
                 height,
@@ -359,7 +547,7 @@ def _manifest_rows(row, detection_frames, found, checksum, fps, clip_name):
                     "tracking",
                     source_frame,
                     tracking_cvat_frame(source_frame, start),
-                    f"tracking/frames/{row['video_id']}_source_{source_frame:06d}.png",
+                    f"tracking/frames/{row['video_id']}_source_{source_frame:06d}{extension}",
                     f"tracking/{clip_name}",
                     width,
                     height,

@@ -29,6 +29,47 @@ def test_checked_in_examples_are_valid():
     assert len(annotations) == 5
 
 
+def test_evaluation_interval_uses_source_indexes_and_the_same_seed():
+    labels = schema.load_labels()
+    full = schema.stratified_frame_indices(3601, seed=labels["sampling_seed"])
+    same = schema.stratified_frame_indices(
+        3601,
+        seed=labels["sampling_seed"],
+        interval=(1, 3601),
+    )
+    limited = schema.stratified_frame_indices(
+        3601,
+        seed=labels["sampling_seed"],
+        interval=(1066, 3601),
+        exclude=tuple(range(3001, 3091)),
+    )
+
+    assert full == same
+    assert len(limited) == 60
+    assert all(1066 <= frame <= 3601 for frame in limited)
+    assert not set(limited) & set(range(3001, 3091))
+
+
+def test_tracking_window_must_lie_inside_the_evaluation_interval(tmp_path):
+    fields = schema.MANIFEST_FIELDS + ("evaluation_start_frame", "evaluation_end_frame")
+    path = tmp_path / "outside.csv"
+    _write_rows(path, fields, [
+        _sequence(
+            tracking_start_frame="10",
+            tracking_end_frame="99",
+            evaluation_start_frame="200",
+            evaluation_end_frame="800",
+        )
+    ])
+
+    try:
+        schema.validate_manifest(path)
+    except schema.EvaluationSchemaError as exc:
+        assert any("evaluation interval" in message for message in exc.errors)
+    else:
+        raise AssertionError("a window outside the interval was accepted")
+
+
 def test_sampler_is_stable_and_skips_excluded_frames():
     labels = schema.load_labels()
     first = schema.stratified_frame_indices(

@@ -106,6 +106,7 @@ evaluation/
     fixtures/
     tools/validate_evaluation.py
     tools/prepare_dataset.py
+    tools/freeze_dataset.py
     tools/import_cvat.py
     tools/prepare_tracking_pilot.py
     tools/report_tracking_qc.py
@@ -123,8 +124,8 @@ python evaluation/tools/validate_evaluation.py \
 
 ## Decisions still open
 
-- Who records the six drives, and which cities or road types are actually available.
-- Whether any public candidate survives the license check.
+The six recordings, their splits, and their sampled indexes are frozen in [the freeze record](freeze/independent_dataset_freeze.json). The limits of that choice are in [the limitations note](dataset_limitations.md). Phase 1.5 annotation starts from [the annotation plan](phase_1_5_annotation_plan.md). RoadVision has not been run on the test recordings.
+
 - The anonymized annotator ids and who performs adjudication.
 - Whether the 90-frame tracking windows should grow after a timed pilot.
 - When, if ever, to compute the first mAP or HOTA number. The tables have to be collected and frozen first.

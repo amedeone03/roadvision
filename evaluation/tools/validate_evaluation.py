@@ -122,6 +122,22 @@ def validate_annotations(
     return rows
 
 
+def evaluation_interval(row: dict[str, str]) -> tuple[int, int] | None:
+    """Return an inclusive source-frame interval, or None for the whole file.
+
+    The columns are optional. A manifest that omits them samples
+    frames 1 through ``frame_count``.
+    """
+
+    start_text = row.get("evaluation_start_frame", "").strip()
+    end_text = row.get("evaluation_end_frame", "").strip()
+    if not start_text and not end_text:
+        return None
+    if not start_text or not end_text:
+        raise ValueError("an evaluation interval needs both a start and an end")
+    return int(start_text), int(end_text)
+
+
 def stratified_frame_indices(
     frame_count: int,
     *,
@@ -129,23 +145,36 @@ def stratified_frame_indices(
     bins: int = 6,
     per_bin: int = 10,
     exclude: tuple[int, ...] = (),
+    interval: tuple[int, int] | None = None,
 ) -> list[int]:
     """Pick 1-based frames spread across the timeline.
 
     ``seed`` feeds :class:`random.Random`. It is not a NumPy seed.
     The same seed and exclusions always return the same frames.
+    ``interval`` is an inclusive source-frame range. The six bins
+    divide that range. Frame numbers stay the original source indexes.
+    Omitting it divides frames 1 through ``frame_count``.
     """
 
     if frame_count < 1:
         raise ValueError("frame_count must be positive")
     if bins < 1 or per_bin < 1:
         raise ValueError("bins and per_bin must be positive")
+    if interval is None:
+        first, last = 1, frame_count
+    else:
+        first, last = interval
+        if first < 1 or last > frame_count or first > last:
+            raise ValueError(
+                f"evaluation interval {first}-{last} is outside 1..{frame_count}"
+            )
+    length = last - first + 1
     excluded = set(exclude)
     selected: list[int] = []
     generator = random.Random(seed)
     for bin_index in range(bins):
-        start = 1 + frame_count * bin_index // bins
-        end = frame_count * (bin_index + 1) // bins
+        start = first + length * bin_index // bins
+        end = first - 1 + length * (bin_index + 1) // bins
         candidates = [frame for frame in range(start, end + 1) if frame not in excluded]
         if len(candidates) < per_bin:
             raise ValueError(
@@ -205,6 +234,30 @@ def _sequence_errors(where, row, labels, seen, groups, errors) -> None:
             errors.append(
                 f"{where}: tracking frames {start}-{end} are outside 1..{frame_count}"
             )
+    _evaluation_interval_errors(where, row, frame_count, start, end, errors)
+
+
+def _evaluation_interval_errors(where, row, frame_count, tracking_start, tracking_end, errors) -> None:
+    try:
+        interval = evaluation_interval(row)
+    except ValueError as exc:
+        errors.append(f"{where}: {exc}")
+        return
+    if interval is None or frame_count is None:
+        return
+    first, last = interval
+    if first < 1 or last > frame_count or first > last:
+        errors.append(
+            f"{where}: evaluation frames {first}-{last} are outside 1..{frame_count}"
+        )
+        return
+    if tracking_start and tracking_end and (
+        tracking_start < first or tracking_end > last
+    ):
+        errors.append(
+            f"{where}: tracking frames {tracking_start}-{tracking_end} "
+            f"are outside the evaluation interval {first}-{last}"
+        )
 
 
 def _annotation_errors(where, row, labels, sequences, seen_ids, seen_tracks, errors) -> None:

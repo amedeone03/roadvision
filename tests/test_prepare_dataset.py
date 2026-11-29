@@ -171,6 +171,101 @@ def test_a_changed_file_has_a_new_checksum(tmp_path):
     assert changed != stored["source_sha256"]
 
 
+def test_raw_hevc_fallback_is_not_treated_as_the_camera_rate():
+    rate, source = prepare.resolved_playback_fps(25.0, 20.0, ".hevc")
+
+    assert rate == 20.0
+    assert source == "dataset_nominal"
+    assert prepare.resolved_playback_fps(30.0, 30.0, ".ogv") == (30.0, "container")
+    assert "does not match" in _playback_error(25.0, 20.0, ".mp4")
+    assert "does not match" in _playback_error(30.0, 20.0, ".hevc")
+
+
+def test_evaluation_interval_samples_original_source_frames(tmp_path):
+    video = tmp_path / "clip.mp4"
+    _write_video(video, 180, size=(32, 24), fps=10)
+    row = _row(frame_count=180, width=32, height=24, fps=10, start=160, end=164)
+    row["evaluation_start_frame"] = "41"
+    row["evaluation_end_frame"] = "180"
+    manifest = tmp_path / "interval.csv"
+    with manifest.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=FIELDS + ["evaluation_start_frame", "evaluation_end_frame"],
+            lineterminator="\n",
+        )
+        writer.writeheader()
+        writer.writerow(row)
+    output = prepare.prepare_dataset(manifest, {"rv-synth-01": video}, tmp_path / "out")[0]
+    rows = list(csv.DictReader((output / "extraction_manifest.csv").open(encoding="utf-8")))
+    detection = [int(item["source_frame"]) for item in rows if item["role"] == "detection"]
+    expected = schema.stratified_frame_indices(
+        180,
+        seed=20261122,
+        exclude=tuple(range(160, 165)),
+        interval=(41, 180),
+    )
+    metadata = json.loads((output / "source_metadata.json").read_text(encoding="utf-8"))
+
+    assert detection == expected
+    assert all(41 <= frame <= 180 for frame in detection)
+    assert set(detection).isdisjoint(range(160, 165))
+    assert metadata["sampling"]["timeline_first_source_frame"] == 41
+    assert metadata["sampling"]["timeline_last_source_frame"] == 180
+    assert metadata["fps_source"] == "container"
+
+
+def test_image_folder_copies_frames_in_filename_order(tmp_path):
+    folder = tmp_path / "frames"
+    folder.mkdir()
+    for index in range(180):
+        image = np.zeros((24, 32, 3), dtype=np.uint8)
+        image[0, 0, 2] = index % 256
+        cv2.imwrite(str(folder / f"{index:06d}.png"), image)
+    (folder / "notes.txt").write_text("ignore", encoding="utf-8")
+    manifest = _manifest(tmp_path, frame_count=180, width=32, height=24, fps=10, start=20, end=34)
+    output = prepare.prepare_dataset(
+        manifest,
+        {"rv-synth-01": folder},
+        tmp_path / "prepared",
+    )[0]
+
+    rows = list(csv.DictReader((output / "extraction_manifest.csv").open(encoding="utf-8")))
+    detection = [row for row in rows if row["role"] == "detection"]
+    copied = output / detection[0]["filename"]
+    source_frame = int(detection[0]["source_frame"])
+    metadata = json.loads((output / "source_metadata.json").read_text(encoding="utf-8"))
+
+    assert copied.read_bytes() == (folder / f"{source_frame - 1:06d}.png").read_bytes()
+    assert metadata["fps_source"] == "manifest"
+    assert metadata["source_kind"] == "image_sequence"
+    assert metadata["source_sha256"] == prepare.directory_sha256(prepare.image_files(folder))
+    assert "999" in _raises(
+        lambda: prepare.prepare_dataset(
+            _manifest(
+                tmp_path,
+                frame_count=999,
+                width=32,
+                height=24,
+                fps=10,
+                start=0,
+                end=0,
+                name="short-folder.csv",
+            ),
+            {"rv-synth-01": folder},
+            tmp_path / "short-folder",
+        )
+    )
+
+
+def _playback_error(measured, declared, suffix) -> str:
+    try:
+        prepare.resolved_playback_fps(measured, declared, suffix)
+    except prepare.PreparationError as exc:
+        return str(exc)
+    raise AssertionError("the frame rate was accepted")
+
+
 def _raises(function) -> str:
     try:
         function()
