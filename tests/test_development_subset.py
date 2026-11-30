@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "evaluation" / "tools"))
 
@@ -15,7 +17,13 @@ from adjudicate_subset import (  # noqa: E402
     frame_blockers,
     scorable_rows,
 )
-from development_subset_audit import audit_repository, audit_subset, load_manifest  # noqa: E402
+from development_subset_audit import (  # noqa: E402
+    audit_repository,
+    audit_subset,
+    audit_tracked_subset,
+    load_manifest,
+    local_media_absent,
+)
 from score_evaluation import ScoreRefusal, score_tables  # noqa: E402
 
 
@@ -38,11 +46,66 @@ def _object(**extra):
     return row
 
 
-def test_repository_subset_matches_the_freeze():
-    assert audit_repository() == []
+def test_tracked_subset_matches_the_freeze():
     rows = load_manifest()
+    assert audit_tracked_subset() == []
     assert len(rows) == 39
     assert manifest_has_no_test(rows)
+
+
+@pytest.mark.skipif(
+    local_media_absent(),
+    reason="extracted frames and extraction manifests are not in this checkout",
+)
+def test_repository_subset_matches_the_freeze():
+    assert audit_repository() == []
+
+
+def test_local_media_is_absent_only_when_every_required_file_is_missing(tmp_path):
+    root = tmp_path
+    freeze_dir = root / "evaluation" / "freeze"
+    freeze_dir.mkdir(parents=True)
+    (freeze_dir / "independent_dataset_freeze.json").write_text(json.dumps({
+        "sequences": [{"video_id": "rv-seq-05"}],
+    }))
+    (root / "evaluation" / "development_subset_manifest.csv").write_text(
+        "relative_path\n"
+        "data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_000040.png\n"
+    )
+    assert local_media_absent(root)
+
+    image = root / "data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_000040.png"
+    image.parent.mkdir(parents=True)
+    image.write_bytes(b"not a real frame")
+    assert local_media_absent(root) is False
+
+
+def test_a_present_extraction_row_with_the_wrong_size_fails():
+    row = {
+        "video_id": "rv-seq-05",
+        "split": "train",
+        "role": "detection",
+        "source_frame": "40",
+        "relative_path": "data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_000040.png",
+        "width": "1920",
+        "height": "1080",
+    }
+    freeze = {"freeze_id": "independent-0.1.0-freeze-1", "status": "frozen", "sequences": [
+        {"video_id": "rv-seq-05", "split": "train"},
+    ]}
+    task_frames = [{"video_id": "rv-seq-05", "role": "detection", "source_frame": "40", "split": "train"}]
+    extraction = [{
+        "video_id": "rv-seq-05", "role": "detection", "source_frame": "40",
+        "width": "100", "height": "100", "filename": "rv-seq-05_source_000040.png",
+    }]
+    issues = audit_subset(
+        [row],
+        freeze=freeze,
+        extraction_rows=extraction,
+        task_frames=task_frames,
+        files_present={row["relative_path"]: True},
+    )
+    assert any("size does not match" in issue for issue in issues)
 
 
 def manifest_has_no_test(rows):
