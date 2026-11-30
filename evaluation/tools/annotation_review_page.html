@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoadVision review · det-rv-seq-05</title>
+<style>
+  :root { color-scheme: light; --ink: #1c1917; --line: #d6d3d1; --paper: #fafaf9; --mark: #0369a1; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.4 "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); display: flex; flex-direction: column; }
+  header { padding: 8px 16px; border-bottom: 1px solid var(--line); background: white; }
+  h1 { margin: 0; font-size: 18px; }
+  header p { margin: 4px 0 0; color: #44403c; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); background: white; }
+  button, select { font: inherit; padding: 4px 10px; }
+  select { max-width: 640px; }
+  .open { outline: 2px solid #0284c7; }
+  .scan { display: block; margin: 8px 0; }
+  button { background: white; border: 1px solid #a8a29e; border-radius: 4px; cursor: pointer; }
+  button.on { background: #e0f2fe; border-color: var(--mark); }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; padding: 12px 16px; overflow: hidden; }
+  #stage { container-type: size; min-height: 0; height: 100%; display: flex; align-items: center; justify-content: center; background: #111; overflow: hidden; }
+  #framebox { position: relative; aspect-ratio: 1164 / 874; width: min(100cqw, calc(100cqh * 1164 / 874)); }
+  #stage.pixels { display: block; overflow: auto; }
+  #stage.pixels #framebox { width: 1164px; }
+  #photo { display: block; width: 100%; height: 100%; }
+  #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+  aside { border: 1px solid var(--line); background: white; padding: 12px; overflow: auto; }
+  h2 { margin: 0 0 8px; font-size: 15px; }
+  .muted { color: #57534e; }
+  .row { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 10px; }
+  .flag { display: inline-block; margin: 0 4px 4px 0; padding: 1px 6px; border-radius: 99px; background: #ffedd5; }
+  .miss { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+  footer { flex: none; padding: 0 16px 12px; color: #44403c; }
+  code { font-family: ui-monospace, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>det-rv-seq-05 · frames 5–59</h1>
+  <p id="status">Model-assisted review. Approving a value stores your choice and leaves CVAT unchanged. It is not ground truth.</p>
+</header>
+<div class="bar">
+  <button id="prev" type="button">Previous</button>
+  <select id="frame"></select>
+  <button id="next" type="button">Next</button>
+  <label><input id="show-boxes" type="checkbox" checked> Boxes</label>
+  <label><input id="show-misses" type="checkbox" checked> Possible misses</label>
+  <label><input id="pixels" type="checkbox"> 1:1 pixels</label>
+  <span id="counts" class="muted"></span>
+</div>
+<main>
+  <div id="stage"><div id="framebox"><img id="photo" alt="Source frame"><svg id="overlay"></svg></div></div>
+  <aside>
+    <h2 id="heading">Frame</h2>
+    <p id="frame-status"></p>
+    <label class="scan"><input id="exhaustive" type="checkbox"> I have visually inspected this entire frame for all eligible objects.</label>
+    <p class="muted">Opening a frame does not check this. The record is an annotator review, not independent adjudication.</p>
+    <div id="boxlist"></div>
+    <button id="next-open" type="button">Next unresolved box</button>
+    <div id="detail" class="muted">Click a box on the full frame. The road stays in view.</div>
+    <section>
+      <h2>Approve proposals on this frame</h2>
+      <label><input id="batch-occlusion" type="checkbox"> occlusion</label>
+      <label><input id="batch-truncation" type="checkbox"> truncation</label>
+      <label><input id="batch-difficulty" type="checkbox"> difficulty</label>
+      <label><input id="batch-lane" type="checkbox"> lane membership</label>
+      <p class="muted">Lane stays off unless you check it. Suggested lane is never approved on its own.</p>
+      <button id="batch-preview" type="button">Show what this approves</button>
+      <p id="batch-summary"></p>
+      <button id="batch-confirm" type="button" disabled>Confirm this batch</button>
+    </section>
+    <div id="misses"></div>
+  </aside>
+</main>
+<footer>
+  <p>Decisions are written to <code>data/evaluation/prepared/rv-seq-05/detection_drafts/review_frames_5_59/human_decisions.json</code> and the CSV beside it. Provenance stays model-assisted.</p>
+  <p>Read-only plan: <code>.venv/bin/python evaluation/tools/annotation_review.py</code></p>
+  <p>Apply only the approved attribute values: <code>.venv/bin/python evaluation/tools/annotation_review.py --apply</code></p>
+</footer>
+<script>
+const state = { frame: 5, view: null, selected: null, summary: null, staged: {}, batchReady: false };
+let ignoreScan = false;
+const photo = document.querySelector("#photo");
+const overlay = document.querySelector("#overlay");
+const frameSelect = document.querySelector("#frame");
+
+function escapeText(value) {
+  return String(value ?? "").replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]));
+}
+
+async function loadSummary() {
+  state.summary = await (await fetch("/api/summary")).json();
+  frameSelect.replaceChildren();
+  for (const row of state.summary.frames) {
+    const option = document.createElement("option");
+    option.value = row.cvat_frame;
+    option.textContent = frameLabel(row);
+    frameSelect.append(option);
+  }
+  document.querySelector("#counts").textContent =
+    `${state.summary.decisions} saved choices · ${state.summary.miss_decisions} miss marks · ${state.summary.annotation_source}`;
+}
+
+function frameLabel(row) {
+  const attributes = row.complete ? "complete" : `${row.complete_boxes}/${row.boxes} attributes`;
+  const scan = row.exhaustive_scan ? "scanned" : "not scanned";
+  return `Frame ${row.cvat_frame} · source ${row.source_frame} · ${attributes} · ${row.adds_awaiting_insertion} adds waiting · ${row.unresolved_misses} misses open · ${scan}`;
+}
+
+async function loadFrame(frame, keepSelection) {
+  const selected = keepSelection ? state.selected : null;
+  state.frame = frame;
+  state.selected = selected;
+  state.staged = {};
+  state.batchReady = false;
+  frameSelect.value = String(frame);
+  state.view = await (await fetch(`/api/frame/${frame}`)).json();
+  photo.src = `/image?frame=${frame}`;
+  photo.alt = `CVAT frame ${frame}, source frame ${state.view.source_frame}`;
+  const status = state.view.status;
+  document.querySelector("#heading").textContent = `Frame ${frame} · source ${state.view.source_frame}`;
+  document.querySelector("#frame-status").textContent =
+    `${status.boxes} boxes, ${status.complete_boxes} complete, ${status.missing_boxes} missing attributes, ${status.adds_awaiting_insertion} accepted misses awaiting insertion, ${status.unresolved_misses} unresolved miss proposals.`;
+  ignoreScan = true;
+  document.querySelector("#exhaustive").checked = Boolean(state.view.exhaustiveness && state.view.exhaustiveness.confirmed);
+  ignoreScan = false;
+  document.querySelector("#batch-confirm").disabled = true;
+  document.querySelector("#batch-summary").textContent = "";
+  renderBoxList();
+  if (!selected) document.querySelector("#detail").textContent = "Click a box on the full frame. The road stays in view.";
+  draw();
+  drawMisses();
+  if (selected) selectShape(selected);
+}
+
+function renderBoxList() {
+  const root = document.querySelector("#boxlist");
+  root.replaceChildren();
+  for (const shape of state.view.shapes) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const open = shape.open_attributes.length ? ` missing ${shape.open_attributes.join(", ")}` : " complete";
+    button.textContent = `${shape.shape_id} ${shape.class_name}${open}`;
+    if (shape.open_attributes.length) button.classList.add("open");
+    button.addEventListener("click", () => selectShape(shape.shape_id));
+    root.append(button);
+  }
+}
+
+function draw() {
+  const view = state.view;
+  overlay.setAttribute("viewBox", `0 0 ${view.width} ${view.height}`);
+  overlay.replaceChildren();
+  if (!document.querySelector("#show-boxes").checked) return;
+  for (const shape of view.shapes) {
+    const [x1, y1, x2, y2] = shape.points;
+    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rect.setAttribute("x", x1);
+    rect.setAttribute("y", y1);
+    rect.setAttribute("width", x2 - x1);
+    rect.setAttribute("height", y2 - y1);
+    rect.setAttribute("fill", "transparent");
+    rect.setAttribute("stroke-width", shape.shape_id === state.selected ? 3 : 1.5);
+    rect.setAttribute("stroke", colorFor(shape));
+    rect.dataset.shapeId = shape.shape_id;
+    rect.addEventListener("click", () => selectShape(shape.shape_id));
+    overlay.append(rect);
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", x1 + 2);
+    label.setAttribute("y", Math.max(12, y1 - 3));
+    label.setAttribute("fill", colorFor(shape));
+    label.setAttribute("font-size", "14");
+    label.textContent = shape.shape_id;
+    overlay.append(label);
+  }
+  if (!document.querySelector("#show-misses").checked) return;
+  for (const miss of view.misses) {
+    const [x1, y1, x2, y2] = miss.points;
+    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rect.setAttribute("x", x1);
+    rect.setAttribute("y", y1);
+    rect.setAttribute("width", x2 - x1);
+    rect.setAttribute("height", y2 - y1);
+    rect.setAttribute("fill", "transparent");
+    rect.setAttribute("stroke", "#ea580c");
+    rect.setAttribute("stroke-dasharray", "5 3");
+    rect.setAttribute("stroke-width", "1.5");
+    overlay.append(rect);
+  }
+}
+
+function colorFor(shape) {
+  if (shape.shape_id === state.selected) return "#ffffff";
+  if (shape.open_attributes.length) return "#0284c7";
+  if (shape.flags.includes("suspicious")) return "#7c3aed";
+  if (shape.flags.includes("border")) return "#d97706";
+  if (shape.flags.includes("possible_occlusion")) return "#db2777";
+  return "#16a34a";
+}
+
+function selectShape(shapeId) {
+  state.selected = shapeId;
+  const shape = state.view.shapes.find((item) => item.shape_id === shapeId);
+  draw();
+  const flags = shape.flags.map((flag) => `<span class="flag">${escapeText(flag)}</span>`).join("");
+  const fields = ["lane_membership", "occlusion", "truncation", "difficulty"].map((name) => fieldBlock(shape, name)).join("");
+  const stale = shape.decision_stale ? `<p>This choice was made against an older CVAT value. Clear it and choose again before a sync.</p>` : "";
+  const missing = shape.open_attributes.length ? shape.open_attributes.join(", ") : "none";
+  document.querySelector("#detail").innerHTML = `
+    <p><strong>${escapeText(shape.class_name)} ${shape.shape_id}</strong> · score ${escapeText(shape.score)} · source ${escapeText(shape.model_source)}</p>
+    <p class="muted">Current Occluded checkbox: ${shape.occluded ? "on" : "off"}. Missing attributes: ${escapeText(missing)}. Choosing a value approves that attribute and does not update CVAT. Lane is approved only when you click a lane value. ${flags}</p>
+    ${stale}
+    ${fields}
+    <button type="button" id="approve-three">Approve this box's occlusion, truncation, and difficulty proposals</button>`;
+  document.querySelectorAll("[data-choice]").forEach((button) => {
+    button.addEventListener("click", () => sendAttribute(shape.shape_id, button.dataset.attribute, button.dataset.choice, "approved"));
+  });
+  document.querySelectorAll("[data-reject]").forEach((button) => {
+    button.addEventListener("click", () => sendAttribute(shape.shape_id, button.dataset.reject, "", "rejected"));
+  });
+  document.querySelectorAll("[data-clear]").forEach((button) => {
+    button.addEventListener("click", () => sendAttribute(shape.shape_id, button.dataset.clear, "", "clear"));
+  });
+  document.querySelector("#approve-three").addEventListener("click", () => approveThree(shape));
+}
+
+async function approveThree(shape) {
+  for (const name of ["occlusion", "truncation", "difficulty"]) {
+    const proposal = shape.proposed[name];
+    if (!proposal) continue;
+    const response = await fetch("/api/decision", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shape_id: shape.shape_id, attribute: name, value: proposal, status: "approved" }),
+    });
+    if (!response.ok) {
+      document.querySelector("#status").textContent = await response.text();
+      return;
+    }
+  }
+  await loadSummary();
+  await loadFrame(state.frame, true);
+}
+
+function fieldBlock(shape, name) {
+  const proposal = shape.proposed[name] || "none proposed";
+  const note = shape.proposal_notes[name] || "";
+  const saved = shape.decision[name];
+  const savedText = saved ? `${saved.status}: ${saved.value || "no value"}` : "no choice yet";
+  const choices = {
+    lane_membership: ["IN_LANE", "OUT_LANE", "UNDETERMINABLE"],
+    occlusion: ["none", "partial", "heavy"],
+    truncation: ["none", "edge"],
+    difficulty: ["normal", "difficult"],
+  }[name];
+  const buttons = choices.map((choice) =>
+    `<button type="button" data-choice="${choice}" data-attribute="${name}">${choice}</button>`
+  ).join("");
+  return `<section>
+    <strong>${name}</strong>
+    <div class="muted">Current ${escapeText(shape.current[name])}</div>
+    <div class="muted">Proposal ${escapeText(proposal)}. ${escapeText(note)}</div>
+    <div>Your choice: ${escapeText(savedText)}</div>
+    <div class="row">${buttons}
+      <button type="button" data-reject="${name}">Reject proposal</button>
+      <button type="button" data-clear="${name}">Clear</button>
+    </div>
+  </section>`;
+}
+
+function drawMisses() {
+  const root = document.querySelector("#misses");
+  root.replaceChildren();
+  if (!state.view.misses.length) return;
+  const title = document.createElement("h2");
+  title.textContent = "Possible missed objects";
+  root.append(title);
+  for (const miss of state.view.misses) {
+    const block = document.createElement("div");
+    block.className = "miss";
+    const mark = miss.review_state === "not_reviewed" ? "Not reviewed" : miss.review_state;
+    block.innerHTML = `<div><strong>${escapeText(miss.class_name)}</strong> side ${miss.shorter_side} · ${escapeText(mark)}</div>
+      <div class="muted">${escapeText(miss.reasons)} · overlap ${miss.best_overlap}</div>
+      <div class="muted">Add as eligible does not verify this box and does not insert it into CVAT.</div>
+      <div>Box visually verified: ${miss.box_verified ? "yes" : "no"}. Geometry requires correction: ${miss.geometry_needs_correction ? "yes" : "no"}. Attributes complete: ${miss.attributes_complete ? "yes" : "no"}. Inserted into CVAT: ${miss.added_to_cvat ? "yes" : "no"}.</div>`;
+    const row = document.createElement("div");
+    row.className = "row";
+    for (const decision of ["add", "reject", "needs_review", "clear"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = decision === "add" ? "Add as eligible" : decision === "reject" ? "Reject" : decision === "needs_review" ? "Needs further review" : "Not reviewed";
+      if (miss.decision === decision || (decision === "clear" && miss.review_state === "not_reviewed")) button.classList.add("on");
+      button.addEventListener("click", () => sendMiss(miss.miss_id, decision));
+      row.append(button);
+    }
+    block.append(row);
+    if (miss.decision === "add") {
+      const checks = document.createElement("div");
+      checks.innerHTML = `<label><input type="checkbox" data-verified ${miss.box_verified ? "checked" : ""}> Box visually verified</label>
+        <label><input type="checkbox" data-geometry ${miss.geometry_needs_correction ? "checked" : ""}> Geometry requires correction</label>`;
+      checks.querySelector("[data-verified]").addEventListener("change", (event) => sendMiss(miss.miss_id, "add", { box_verified: event.target.checked }));
+      checks.querySelector("[data-geometry]").addEventListener("change", (event) => sendMiss(miss.miss_id, "add", { geometry_needs_correction: event.target.checked }));
+      block.append(checks);
+    }
+    root.append(block);
+  }
+}
+
+async function sendAttribute(shapeId, attribute, value, status) {
+  const response = await fetch("/api/decision", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ shape_id: shapeId, attribute, value, status }),
+  });
+  if (!response.ok) {
+    document.querySelector("#status").textContent = await response.text();
+    return;
+  }
+  await loadSummary();
+  await loadFrame(state.frame, true);
+}
+
+async function sendMiss(missId, decision, extra) {
+  const response = await fetch("/api/miss", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ miss_id: missId, decision, ...(extra || {}) }),
+  });
+  if (!response.ok) {
+    document.querySelector("#status").textContent = await response.text();
+    return;
+  }
+  await loadSummary();
+  await loadFrame(state.frame);
+}
+
+document.querySelector("#next-open").addEventListener("click", () => {
+  const ids = state.view.status.missing_shape_ids;
+  if (!ids.length) return;
+  const index = ids.indexOf(state.selected);
+  selectShape(ids[(index + 1) % ids.length]);
+});
+document.querySelector("#exhaustive").addEventListener("change", async (event) => {
+  if (ignoreScan) return;
+  const response = await fetch("/api/exhaustiveness", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ frame: state.frame, confirmed: event.target.checked }),
+  });
+  if (!response.ok) {
+    document.querySelector("#status").textContent = await response.text();
+    event.target.checked = !event.target.checked;
+    return;
+  }
+  await loadSummary();
+  await loadFrame(state.frame, true);
+});
+for (const id of ["batch-occlusion", "batch-truncation", "batch-difficulty", "batch-lane"]) {
+  document.querySelector("#" + id).addEventListener("change", () => {
+    state.batchReady = false;
+    document.querySelector("#batch-confirm").disabled = true;
+  });
+}
+document.querySelector("#batch-preview").addEventListener("click", () => {
+  const chosen = batchAttributes();
+  const counts = { occlusion: 0, truncation: 0, difficulty: 0, lane_membership: 0 };
+  for (const shape of state.view.shapes) {
+    for (const name of chosen) if (shape.proposed[name]) counts[name] += 1;
+  }
+  state.batchReady = chosen.length > 0;
+  document.querySelector("#batch-confirm").disabled = !state.batchReady;
+  document.querySelector("#batch-summary").textContent = chosen.length
+    ? `This confirms ${counts.occlusion} occlusion, ${counts.truncation} truncation, ${counts.difficulty} difficulty, and ${counts.lane_membership} lane values. Nothing is written until you confirm.`
+    : "Choose at least one attribute. Lane is included only if its box is checked.";
+});
+document.querySelector("#batch-confirm").addEventListener("click", async () => {
+  if (!state.batchReady) return;
+  const response = await fetch("/api/batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ frame: state.frame, attributes: batchAttributes(), confirm: true }),
+  });
+  if (!response.ok) {
+    document.querySelector("#status").textContent = await response.text();
+    return;
+  }
+  state.batchReady = false;
+  await loadSummary();
+  await loadFrame(state.frame, true);
+});
+function batchAttributes() {
+  const names = [];
+  if (document.querySelector("#batch-occlusion").checked) names.push("occlusion");
+  if (document.querySelector("#batch-truncation").checked) names.push("truncation");
+  if (document.querySelector("#batch-difficulty").checked) names.push("difficulty");
+  if (document.querySelector("#batch-lane").checked) names.push("lane_membership");
+  return names;
+}
+document.querySelector("#prev").addEventListener("click", () => { if (state.frame > 5) loadFrame(state.frame - 1); });
+document.querySelector("#next").addEventListener("click", () => { if (state.frame < 59) loadFrame(state.frame + 1); });
+frameSelect.addEventListener("change", () => loadFrame(Number(frameSelect.value)));
+document.querySelector("#show-boxes").addEventListener("change", draw);
+document.querySelector("#show-misses").addEventListener("change", () => { draw(); });
+document.querySelector("#pixels").addEventListener("change", (event) => {
+  document.querySelector("#stage").classList.toggle("pixels", event.target.checked);
+});
+window.addEventListener("keydown", (event) => {
+  if (event.target.tagName === "SELECT") return;
+  if (event.key === "ArrowLeft") document.querySelector("#prev").click();
+  if (event.key === "ArrowRight") document.querySelector("#next").click();
+});
+
+loadSummary().then(() => loadFrame(5));
+</script>
+</body>
+</html>

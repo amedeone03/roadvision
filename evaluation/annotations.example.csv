@@ -1,0 +1,6 @@
+dataset_version,video_id,frame_index,annotation_id,kind,class_name,x1,y1,x2,y2,occlusion,truncation,difficulty,lane_membership,approach_label,track_id,label_origin,annotator_id,adjudication_id
+0.1.0,rv-seq-02,100,rv-seq-02-f0100-a01,object,car,800,500,980,700,none,none,normal,IN_LANE,APPARENT_STABLE,t1,manual,ann-a,
+0.1.0,rv-seq-02,100,rv-seq-02-f0100-a02,object,truck,1100,420,1500,760,partial,none,normal,OUT_LANE,UNCERTAIN,t2,adjudicated,ann-b,adj-001
+0.1.0,rv-seq-02,40,rv-seq-02-f0040-a01,object,car,820,560,900,650,none,none,difficult,UNDETERMINABLE,,,manual,ann-a,
+0.1.0,rv-seq-02,40,rv-seq-02-f0040-ign,ignore_region,,20,20,180,160,,,,,,,manual,ann-a,
+0.1.0,rv-seq-05,410,rv-seq-05-f0410-a01,object,car,700,540,860,680,heavy,edge,difficult,OUT_LANE,,t3,interpolated_pending,ann-a,

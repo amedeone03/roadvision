@@ -1,0 +1,40 @@
+video_id,split,role,source_frame,cvat_frame,relative_path,width,height,selection_rule
+rv-seq-03,validation,detection,90,0,data/evaluation/prepared/rv-seq-03/detection_frames/rv-seq-03_source_000090.png,1920,1080,detection position 0 of the frozen sample
+rv-seq-03,validation,detection,832,10,data/evaluation/prepared/rv-seq-03/detection_frames/rv-seq-03_source_000832.png,1920,1080,detection position 10 of the frozen sample
+rv-seq-03,validation,detection,1272,20,data/evaluation/prepared/rv-seq-03/detection_frames/rv-seq-03_source_001272.png,1920,1080,detection position 20 of the frozen sample
+rv-seq-03,validation,detection,1919,30,data/evaluation/prepared/rv-seq-03/detection_frames/rv-seq-03_source_001919.png,1920,1080,detection position 30 of the frozen sample
+rv-seq-03,validation,detection,2527,40,data/evaluation/prepared/rv-seq-03/detection_frames/rv-seq-03_source_002527.png,1920,1080,detection position 40 of the frozen sample
+rv-seq-03,validation,detection,3063,50,data/evaluation/prepared/rv-seq-03/detection_frames/rv-seq-03_source_003063.png,1920,1080,detection position 50 of the frozen sample
+rv-seq-04,validation,detection,125,0,data/evaluation/prepared/rv-seq-04/detection_frames/rv-seq-04_source_000125.png,1280,720,detection position 0 of the frozen sample
+rv-seq-04,validation,detection,2554,10,data/evaluation/prepared/rv-seq-04/detection_frames/rv-seq-04_source_002554.png,1280,720,detection position 10 of the frozen sample
+rv-seq-04,validation,detection,4499,20,data/evaluation/prepared/rv-seq-04/detection_frames/rv-seq-04_source_004499.png,1280,720,detection position 20 of the frozen sample
+rv-seq-04,validation,detection,7427,30,data/evaluation/prepared/rv-seq-04/detection_frames/rv-seq-04_source_007427.png,1280,720,detection position 30 of the frozen sample
+rv-seq-04,validation,detection,9093,40,data/evaluation/prepared/rv-seq-04/detection_frames/rv-seq-04_source_009093.png,1280,720,detection position 40 of the frozen sample
+rv-seq-04,validation,detection,11419,50,data/evaluation/prepared/rv-seq-04/detection_frames/rv-seq-04_source_011419.png,1280,720,detection position 50 of the frozen sample
+rv-seq-05,train,detection,40,0,data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_000040.png,1164,874,detection position 0 of the frozen sample
+rv-seq-05,train,detection,225,10,data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_000225.png,1164,874,detection position 10 of the frozen sample
+rv-seq-05,train,detection,506,20,data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_000506.png,1164,874,detection position 20 of the frozen sample
+rv-seq-05,train,detection,616,30,data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_000616.png,1164,874,detection position 30 of the frozen sample
+rv-seq-05,train,detection,801,40,data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_000801.png,1164,874,detection position 40 of the frozen sample
+rv-seq-05,train,detection,1001,50,data/evaluation/prepared/rv-seq-05/detection_frames/rv-seq-05_source_001001.png,1164,874,detection position 50 of the frozen sample
+rv-seq-06,train,detection,50,0,data/evaluation/prepared/rv-seq-06/detection_frames/rv-seq-06_source_000050.png,1920,1080,detection position 0 of the frozen sample
+rv-seq-06,train,detection,760,10,data/evaluation/prepared/rv-seq-06/detection_frames/rv-seq-06_source_000760.png,1920,1080,detection position 10 of the frozen sample
+rv-seq-06,train,detection,1557,20,data/evaluation/prepared/rv-seq-06/detection_frames/rv-seq-06_source_001557.png,1920,1080,detection position 20 of the frozen sample
+rv-seq-06,train,detection,2350,30,data/evaluation/prepared/rv-seq-06/detection_frames/rv-seq-06_source_002350.png,1920,1080,detection position 30 of the frozen sample
+rv-seq-06,train,detection,3019,40,data/evaluation/prepared/rv-seq-06/detection_frames/rv-seq-06_source_003019.png,1920,1080,detection position 40 of the frozen sample
+rv-seq-06,train,detection,3653,50,data/evaluation/prepared/rv-seq-06/detection_frames/rv-seq-06_source_003653.png,1920,1080,detection position 50 of the frozen sample
+rv-seq-05,train,tracking,400,0,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000400.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,401,1,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000401.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,402,2,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000402.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,403,3,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000403.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,404,4,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000404.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,405,5,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000405.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,406,6,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000406.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,407,7,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000407.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,408,8,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000408.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,409,9,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000409.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,410,10,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000410.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,411,11,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000411.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,412,12,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000412.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,413,13,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000413.png,1164,874,first 15 frames of the train tracking window
+rv-seq-05,train,tracking,414,14,data/evaluation/prepared/rv-seq-05/tracking/frames/rv-seq-05_source_000414.png,1164,874,first 15 frames of the train tracking window

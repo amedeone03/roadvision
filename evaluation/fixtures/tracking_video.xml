@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<annotations>
+  <version>1.1</version>
+  <meta>
+    <task>
+      <mode>interpolation</mode>
+      <size>3</size>
+    </task>
+  </meta>
+  <track id="7" label="car" source="manual">
+    <box frame="0" keyframe="1" outside="0" occluded="0" xtl="10" ytl="12" xbr="30" ybr="40">
+      <attribute name="lane_membership">IN_LANE</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+    <box frame="1" keyframe="0" outside="0" occluded="1" xtl="12" ytl="12" xbr="32" ybr="42">
+      <attribute name="lane_membership">IN_LANE</attribute>
+      <attribute name="occlusion">partial</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+    <box frame="2" keyframe="1" outside="1" occluded="0" xtl="12" ytl="12" xbr="32" ybr="42">
+      <attribute name="lane_membership">IN_LANE</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+  </track>
+  <track id="8" label="car" source="manual">
+    <box frame="0" keyframe="1" outside="0" occluded="1" xtl="40" ytl="40" xbr="60" ybr="70">
+      <attribute name="lane_membership">OUT_LANE</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">difficult</attribute>
+    </box>
+  </track>
+  <track id="9" label="animal" source="manual">
+    <box frame="0" keyframe="1" outside="0" occluded="0" xtl="1" ytl="1" xbr="8" ybr="8">
+      <attribute name="lane_membership">OUT_LANE</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+  </track>
+  <track id="11" label="car" source="auto">
+    <box frame="0" keyframe="1" outside="0" occluded="0" xtl="70" ytl="10" xbr="90" ybr="40">
+      <attribute name="lane_membership">IN_LANE</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="truncation">edge</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+  </track>
+  <track id="10" label="bus" source="manual">
+    <box frame="9" keyframe="1" outside="0" occluded="0" xtl="1" ytl="1" xbr="8" ybr="8">
+      <attribute name="lane_membership">IN_LANE</attribute>
+      <attribute name="occlusion">none</attribute>
+      <attribute name="truncation">none</attribute>
+      <attribute name="difficulty">normal</attribute>
+    </box>
+  </track>
+</annotations>

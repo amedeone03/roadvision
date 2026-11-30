@@ -1,0 +1,245 @@
+{
+  "banner": "MODEL-ASSISTED PROXY METRICS \u2014 NOT VERIFIED GROUND TRUTH",
+  "verified_development": {
+    "status": "not eligible",
+    "metrics": null
+  },
+  "held_out_test": {
+    "status": "not run",
+    "metrics": null
+  },
+  "reference": "Person A CVAT tasks 11 and 13, label_origin model_assisted_pending",
+  "predictions": "/Users/ameboz/roadvision/data/evaluation/prepared/development_subset/roadvision_proxy_predictions.json",
+  "configuration": "/Users/ameboz/roadvision/configs/roadvision.yaml",
+  "recordings": [
+    {
+      "banner": "MODEL-ASSISTED PROXY METRICS \u2014 NOT VERIFIED GROUND TRUTH",
+      "video_id": "rv-seq-03",
+      "reference_origin": [
+        "model_assisted_pending"
+      ],
+      "verified": false,
+      "detection": {
+        "precision": 1.0,
+        "recall": 0.42857142857142855,
+        "f1": 0.6,
+        "tp": 3,
+        "fp": 0,
+        "fn": 4,
+        "ap50": {
+          "car": 0.42574257425742573
+        },
+        "map50_95": 0.38415841584158417
+      },
+      "tracking": null,
+      "lane": {
+        "strict_accuracy": 0.0,
+        "definite_coverage": 0.0,
+        "selective_accuracy": null,
+        "confusion": {
+          "IN_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 0
+          },
+          "OUT_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 3
+          },
+          "UNDETERMINABLE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 0
+          }
+        }
+      },
+      "role": "detection"
+    },
+    {
+      "banner": "MODEL-ASSISTED PROXY METRICS \u2014 NOT VERIFIED GROUND TRUTH",
+      "video_id": "rv-seq-04",
+      "reference_origin": [],
+      "verified": false,
+      "detection": {
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "ap50": {},
+        "map50_95": null
+      },
+      "tracking": null,
+      "lane": {
+        "strict_accuracy": null,
+        "definite_coverage": null,
+        "selective_accuracy": null,
+        "confusion": {
+          "IN_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 0
+          },
+          "OUT_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 0
+          },
+          "UNDETERMINABLE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 0
+          }
+        }
+      },
+      "role": "detection"
+    },
+    {
+      "banner": "MODEL-ASSISTED PROXY METRICS \u2014 NOT VERIFIED GROUND TRUTH",
+      "video_id": "rv-seq-05",
+      "reference_origin": [
+        "model_assisted_pending"
+      ],
+      "verified": false,
+      "detection": {
+        "precision": 0.8421052631578947,
+        "recall": 0.6530612244897959,
+        "f1": 0.735632183908046,
+        "tp": 32,
+        "fp": 6,
+        "fn": 17,
+        "ap50": {
+          "car": 0.6255831410208689,
+          "truck": 0.0
+        },
+        "map50_95": 0.26793186893877347
+      },
+      "tracking": null,
+      "lane": {
+        "strict_accuracy": 0.0,
+        "definite_coverage": 0.0,
+        "selective_accuracy": null,
+        "confusion": {
+          "IN_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 1
+          },
+          "OUT_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 9
+          },
+          "UNDETERMINABLE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 22
+          }
+        }
+      },
+      "role": "detection"
+    },
+    {
+      "banner": "MODEL-ASSISTED PROXY METRICS \u2014 NOT VERIFIED GROUND TRUTH",
+      "video_id": "rv-seq-06",
+      "reference_origin": [
+        "model_assisted_pending"
+      ],
+      "verified": false,
+      "detection": {
+        "precision": 0.9090909090909091,
+        "recall": 0.5,
+        "f1": 0.6451612903225806,
+        "tp": 10,
+        "fp": 1,
+        "fn": 10,
+        "ap50": {
+          "car": 0.45445544554455414,
+          "truck": 1.0
+        },
+        "map50_95": 0.7072945151658021
+      },
+      "tracking": null,
+      "lane": {
+        "strict_accuracy": 0.1111111111111111,
+        "definite_coverage": 0.1111111111111111,
+        "selective_accuracy": 1.0,
+        "confusion": {
+          "IN_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 4
+          },
+          "OUT_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 1,
+            "UNKNOWN": 4
+          },
+          "UNDETERMINABLE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 1,
+            "UNKNOWN": 0
+          }
+        }
+      },
+      "role": "detection"
+    },
+    {
+      "banner": "MODEL-ASSISTED PROXY METRICS \u2014 NOT VERIFIED GROUND TRUTH",
+      "video_id": "rv-seq-05",
+      "reference_origin": [
+        "model_assisted_pending"
+      ],
+      "verified": false,
+      "detection": {
+        "precision": 1.0,
+        "recall": 0.9493670886075949,
+        "f1": 0.974025974025974,
+        "tp": 75,
+        "fp": 0,
+        "fn": 4,
+        "ap50": {
+          "car": 0.9405940594059405
+        },
+        "map50_95": 0.7958054361113336
+      },
+      "tracking": {
+        "idf1": 0.974025974025974,
+        "identity_switches": 0,
+        "fragmentations": 0,
+        "hota": 0.9564350121620661,
+        "det_a": 0.9493670886075949,
+        "ass_a": 0.9635555555555555,
+        "tp": 75,
+        "fp": 0,
+        "fn": 4,
+        "hota_mean": 0.8910923798219224
+      },
+      "lane": {
+        "strict_accuracy": 0.0,
+        "definite_coverage": 0.0,
+        "selective_accuracy": null,
+        "confusion": {
+          "IN_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 15
+          },
+          "OUT_LANE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 47
+          },
+          "UNDETERMINABLE": {
+            "IN_LANE": 0,
+            "OUT_LANE": 0,
+            "UNKNOWN": 13
+          }
+        }
+      },
+      "role": "tracking"
+    }
+  ]
+}

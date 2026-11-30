@@ -1,0 +1,11 @@
+task_id,order,video_id,split,role,cvat_mode,frame_count,source_start_frame,source_end_frame,upload_path,pictures_path,automatic_detectors,blind
+det-rv-seq-05,1,rv-seq-05,train,detection,annotation,60,40,1165,data/evaluation/prepared/rv-seq-05/detection_frames,data/evaluation/prepared/rv-seq-05/detection_frames,off,no
+det-rv-seq-06,2,rv-seq-06,train,detection,annotation,60,50,4107,data/evaluation/prepared/rv-seq-06/detection_frames,data/evaluation/prepared/rv-seq-06/detection_frames,off,no
+trk-rv-seq-05,3,rv-seq-05,train,tracking,interpolation,90,400,489,data/evaluation/prepared/rv-seq-05/tracking/annotation_upload/rv-seq-05_source_000400-000489_lossless.mp4,data/evaluation/prepared/rv-seq-05/tracking/frames,off,no
+trk-rv-seq-06,4,rv-seq-06,train,tracking,interpolation,90,901,990,data/evaluation/prepared/rv-seq-06/tracking/annotation_upload/rv-seq-06_source_000901-000990_lossless.mp4,data/evaluation/prepared/rv-seq-06/tracking/frames,off,no
+det-rv-seq-03,5,rv-seq-03,validation,detection,annotation,60,90,3648,data/evaluation/prepared/rv-seq-03/detection_frames,data/evaluation/prepared/rv-seq-03/detection_frames,off,no
+det-rv-seq-04,6,rv-seq-04,validation,detection,annotation,60,125,13056,data/evaluation/prepared/rv-seq-04/detection_frames,data/evaluation/prepared/rv-seq-04/detection_frames,off,no
+trk-rv-seq-03,7,rv-seq-03,validation,tracking,interpolation,90,1751,1840,data/evaluation/prepared/rv-seq-03/tracking/annotation_upload/rv-seq-03_source_001751-001840_lossless.mp4,data/evaluation/prepared/rv-seq-03/tracking/frames,off,no
+det-rv-seq-01,8,rv-seq-01,test,detection,annotation,60,40,1199,data/evaluation/prepared/rv-seq-01/detection_frames,data/evaluation/prepared/rv-seq-01/detection_frames,off,yes
+det-rv-seq-02,9,rv-seq-02,test,detection,annotation,60,1086,3503,data/evaluation/prepared/rv-seq-02/detection_frames,data/evaluation/prepared/rv-seq-02/detection_frames,off,yes
+trk-rv-seq-02,10,rv-seq-02,test,tracking,interpolation,90,3001,3090,data/evaluation/prepared/rv-seq-02/tracking/annotation_upload/rv-seq-02_source_003001-003090_lossless.mp4,data/evaluation/prepared/rv-seq-02/tracking/frames,off,yes

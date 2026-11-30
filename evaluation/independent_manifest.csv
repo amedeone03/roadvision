@@ -1,0 +1,7 @@
+dataset_version,video_id,recording_group,split,source,width,height,fps,frame_count,sampling_seed,scene_tags,detection_frame_target,tracking_start_frame,tracking_end_frame,evaluation_start_frame,evaluation_end_frame
+0.1.0,rv-seq-01,group-comma-280-20180727-060357,test,public,1164,874,20,1200,20261122,night-highway,60,0,0,,
+0.1.0,rv-seq-02,group-commons-dashcam-urban-29929410,test,public,1920,1080,30,3601,20261122,urban-daylight-road,60,3001,3090,1066,3601
+0.1.0,rv-seq-03,group-commons-kose-20211207,validation,public,1920,1080,25,3664,20261122,snow-town-road,60,1751,1840,20,3664
+0.1.0,rv-seq-04,group-commons-prapratno-20160417,validation,public,1280,720,29.97,13349,20261122,rural-daylight,60,0,0,,
+0.1.0,rv-seq-05,group-comma-280-20180802,train,public,1164,874,20,1200,20261122,highway-overcast-following,60,400,489,,
+0.1.0,rv-seq-06,group-commons-wonju-20200416,train,public,1920,1080,24,4378,20261122,urban-arterial-daylight,60,901,990,,

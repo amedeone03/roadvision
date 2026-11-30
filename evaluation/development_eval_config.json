@@ -1,0 +1,41 @@
+{
+  "status": "configuration_recorded_metrics_not_run",
+  "freeze_id": "independent-0.1.0-freeze-1",
+  "subset_manifest_sha256": "83501f199ae123d3241cc3f996dbee7dfa62f4f348d8166cd3cd99e945a77084",
+  "git_revision": "5969487f42727e4b805f7371f132a44444241f88",
+  "worktree_dirty": true,
+  "detector": {
+    "weights": "yolo11n.pt",
+    "weights_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    "confidence": 0.25,
+    "classes": [
+      0,
+      1,
+      2,
+      3,
+      5,
+      7
+    ],
+    "device": "mps"
+  },
+  "tracker": {
+    "config": "configs/bytetrack_threshold.yaml",
+    "config_sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8",
+    "track_high_thresh": 0.25,
+    "track_low_thresh": 0.1,
+    "new_track_thresh": 0.4,
+    "track_buffer": 30,
+    "match_thresh": 0.8
+  },
+  "association": {
+    "lateral_margin": 0.05
+  },
+  "operating_confidence": 0.25,
+  "held_out_test": "not used",
+  "python": "3.12.16",
+  "packages": {
+    "torch": "2.15.0",
+    "ultralytics": "8.4.193",
+    "opencv-python": "5.0.0.93"
+  }
+}

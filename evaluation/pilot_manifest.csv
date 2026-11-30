@@ -1,0 +1,2 @@
+dataset_version,video_id,recording_group,split,source,width,height,fps,frame_count,sampling_seed,scene_tags,detection_frame_target,tracking_start_frame,tracking_end_frame
+0.1.0,rv-historical-01,group-historical-test-drive,historical,historical,1920,1080,29.97003,1728,20261122,local-reference-drive,60,200,289
