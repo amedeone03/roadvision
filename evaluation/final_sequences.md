@@ -1,6 +1,6 @@
 # Final three sequences
 
-`rv-seq-03`, `rv-seq-04`, and `rv-seq-06` were downloaded, measured, and prepared. Their assigned splits were kept: validation, validation, and train. `rv-seq-01`, `rv-seq-02`, and `rv-seq-05` were not changed. The six-sequence set is frozen in `evaluation/freeze/independent_dataset_freeze.json`. RoadVision has not been run.
+`rv-seq-03`, `rv-seq-04`, and `rv-seq-06` were downloaded, measured, and prepared. Their assigned splits were kept: validation, validation, and train. `rv-seq-01`, `rv-seq-02`, and `rv-seq-05` were not changed. The six-sequence set is frozen in `evaluation/freeze/independent_dataset_freeze.json`. A later proxy run on the 39-frame development subset is recorded in `development_proxy_metrics.json`. It is not a held-out benchmark, and the test recordings were not used.
 
 Probe frames used for the visual check are under `data/evaluation/prepared/qualification/final3/`. That directory is gitignored.
 

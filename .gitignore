@@ -24,3 +24,21 @@ data/evaluation/**/exports/
 data/evaluation/raw/
 data/evaluation/prepared/
 data/evaluation/pilot/
+
+# Local secrets and logs
+.env
+.env.*
+!.env.example
+*.env
+credentials.json
+admin.env
+*.log
+
+# Future web application
+node_modules/
+dist/
+.next/
+out/
+build/
+.vite/
+coverage/

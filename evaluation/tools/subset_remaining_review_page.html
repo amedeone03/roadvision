@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Person A remaining review</title>
+<style>
+  body { font-family: sans-serif; margin: 16px; background: #111; color: #eee; }
+  img { max-width: 100%; height: auto; background: #000; }
+  section { margin: 24px 0; padding-top: 8px; border-top: 1px solid #333; }
+  button { margin-right: 8px; }
+  .card { display: inline-block; vertical-align: top; width: 280px; margin: 8px; }
+  .warn { color: #ffb020; }
+</style>
+</head>
+<body>
+<p class="warn">Approving an attribute does not mark the frame exhaustive. Exhaustiveness is the separate checkbox on each full frame.</p>
+<p id="counts"></p>
+<section>
+  <h2>Tracking, source frames 400–414</h2>
+  <img id="tracking" alt="tracking contact sheet">
+</section>
+<section>
+  <h2>Detection contact sheet</h2>
+  <img id="detection" alt="detection contact sheet">
+</section>
+<section id="batches"></section>
+<section id="individuals"></section>
+<section id="frames"></section>
+<script>
+const state = { document: null, frames: [] };
+async function load() {
+  const response = await fetch("/api/state");
+  const body = await response.json();
+  state.document = body.document;
+  state.frames = body.frames;
+  document.getElementById("tracking").src = "/media/contact_tracking.jpg";
+  document.getElementById("detection").src = "/media/contact_detection.jpg";
+  const items = body.document.items;
+  const open = items.filter(item => !item.decision && item.attribute !== "empty_frame").length;
+  const scans = Object.keys(body.document.exhaustiveness).length;
+  document.getElementById("counts").textContent =
+    open + " attribute choices open, " + scans + " frames explicitly scanned, " +
+    items.filter(item => item.group === "empty_frame").length + " empty detection frames";
+  renderBatches(items);
+  renderIndividuals(items);
+  renderFrames();
+}
+function renderBatches(items) {
+  const root = document.getElementById("batches");
+  root.innerHTML = "<h2>Straightforward groups</h2>";
+  for (const name of ["batch_truncation_none", "batch_small_difficult"]) {
+    const group = items.filter(item => item.group === name && !item.decision);
+    if (!group.length) continue;
+    const block = document.createElement("div");
+    const title = name === "batch_truncation_none"
+      ? "Truncation none: 10–19 px clear of every border"
+      : "Difficulty difficult: visible side under 40 px";
+    block.innerHTML = "<h3>" + title + " (" + group.length + ")</h3><p>Suggestion: " + group[0].suggestion + ". This does not scan the frame.</p>";
+    group.forEach(item => block.appendChild(card(item)));
+    const button = document.createElement("button");
+    button.textContent = "Approve this suggestion for these " + group.length + " boxes";
+    button.onclick = async () => {
+      await post("/api/batch", { item_ids: group.map(item => item.item_id), confirm: true });
+      load();
+    };
+    block.appendChild(button);
+    root.appendChild(block);
+  }
+}
+function renderIndividuals(items) {
+  const root = document.getElementById("individuals");
+  root.innerHTML = "<h2>Cases that need a separate look</h2>";
+  const names = ["individual_lane", "individual_occlusion", "individual_truncation", "individual_difficulty"];
+  names.forEach(name => {
+    const group = items.filter(item => item.group === name && !item.decision);
+    if (!group.length) return;
+    const block = document.createElement("div");
+    block.innerHTML = "<h3>" + name.replaceAll("_", " ") + " (" + group.length + ")</h3>";
+    group.forEach(item => {
+      const node = card(item);
+      const choices = choicesFor(item.attribute);
+      choices.forEach(value => {
+        const button = document.createElement("button");
+        button.textContent = value;
+        button.onclick = async () => {
+          await post("/api/decision", { item_id: item.item_id, value });
+          load();
+        };
+        node.appendChild(button);
+      });
+      block.appendChild(node);
+    });
+    root.appendChild(block);
+  });
+}
+function renderFrames() {
+  const root = document.getElementById("frames");
+  root.innerHTML = "<h2>Full frames, including the empty ones</h2><p>Check a frame only after you have looked at the whole image for missed objects.</p>";
+  state.frames.forEach(frame => {
+    const key = frame.task_id + ":" + frame.subset_frame;
+    const checked = Boolean(state.document.exhaustiveness[key]);
+    const block = document.createElement("div");
+    block.innerHTML = "<h3>" + frame.video_id + " source " + frame.source_frame + " task " + frame.task_id + " frame " + frame.subset_frame + (frame.box_count ? "" : " — no existing boxes") + "</h3>";
+    const image = document.createElement("img");
+    image.src = "/media/" + frame.image;
+    image.alt = frame.video_id + " source " + frame.source_frame;
+    block.appendChild(image);
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = checked;
+    box.onchange = async () => {
+      await post("/api/exhaustive", {
+        task_id: frame.task_id,
+        subset_frame: frame.subset_frame,
+        source_frame: frame.source_frame,
+        confirmed: box.checked
+      });
+      load();
+    };
+    label.appendChild(box);
+    label.appendChild(document.createTextNode(" I have visually inspected this entire frame for all eligible objects."));
+    block.appendChild(label);
+    root.appendChild(block);
+  });
+}
+function card(item) {
+  const node = document.createElement("div");
+  node.className = "card";
+  const image = document.createElement("img");
+  image.src = "/media/" + item.crop;
+  image.alt = "task " + item.task_id + " shape " + item.shape_id;
+  node.appendChild(image);
+  const text = document.createElement("p");
+  text.textContent = "task " + item.task_id + " frame " + item.subset_frame + " source " + item.source_frame + " box " + item.number_on_sheet + " shape " + item.shape_id + " " + item.attribute + (item.track_group ? " group " + item.track_group : "");
+  node.appendChild(text);
+  return node;
+}
+function choicesFor(attribute) {
+  if (attribute === "lane_membership") return ["IN_LANE", "OUT_LANE", "UNDETERMINABLE"];
+  if (attribute === "occlusion") return ["none", "partial", "heavy"];
+  if (attribute === "truncation") return ["none", "edge"];
+  return ["normal", "difficult"];
+}
+async function post(url, body) {
+  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!response.ok) alert(await response.text());
+}
+load();
+</script>
+</body>
+</html>

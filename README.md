@@ -2,9 +2,11 @@
 
 [![Tests](https://github.com/amedeone03/roadvision/actions/workflows/tests.yml/badge.svg)](https://github.com/amedeone03/roadvision/actions/workflows/tests.yml)
 
-RoadVision is an experimental driving-video perception pipeline. One forward pass detects road users, tracks them, associates each track with a classical lane fit, and records image-space approach evidence.
+RoadVision is an experimental system for analyzing a driving video. One forward pass detects road users, tracks them, associates each track with a classical lane fit, and records image-space approach evidence.
 
-This is not a validated collision-warning system, not safety-certified driver assistance, and not a source of physical time-to-collision. Confirmed labels are algorithmic patterns in the image. Do not use them to control a vehicle.
+It is not a validated collision-warning system, not safety-certified driver assistance, and not a source of physical time-to-collision. A completed event is an algorithmic pattern in the image. Do not use it to control a vehicle.
+
+The development history and the current roadmap are in [Development history](docs/development_history.md).
 
 ## Demonstration
 
@@ -12,49 +14,22 @@ This is not a validated collision-warning system, not safety-certified driver as
 
 Yellow is `IN_LANE`, green is `OUT_LANE`, and gray is `UNKNOWN`. Approach text on a box is experimental image-space evidence, not a distance or a warning.
 
-## Architecture
-
-![RoadVision architecture](assets/architecture.svg)
+## Features
 
 Each frame is processed once. Lane geometry and detection run on that frame, then association, motion, and evidence run per track. A new run starts with new detector, lane, and motion state.
 
-**Reused**
+- **Detection.** Pretrained YOLO11n, limited to person, bicycle, car, motorcycle, bus, and truck.
+- **Tracking.** Ultralytics ByteTrack, using `configs/bytetrack_threshold.yaml`.
+- **Lane analysis.** Classical lane detection, temporal filtering, and conservative vehicle-to-lane association. The labels are `IN_LANE`, `OUT_LANE`, and `UNKNOWN`.
+- **Approach events.** Five-frame scale growth, an inverse-expansion proxy, and stabilized evidence episodes. These are image-space observations, not measured time to collision.
 
-- Pretrained YOLO11n object detector.
-- Ultralytics ByteTrack tracking.
+YOLO11n and ByteTrack are existing components. The RoadVision work is the lane path, the association and evidence rules, and the single-pass application around them.
 
-**Implemented in RoadVision**
+![RoadVision architecture](assets/architecture.svg)
 
-- Classical lane detection and temporal stabilization.
-- Conservative vehicle-to-lane association.
-- Robust five-frame scale-growth estimation.
-- Approach-state classification and inverse-expansion proxy.
-- Lane-aware evidence classification and event stabilization.
-- Unified video pipeline, configuration, CLI, and regression tests.
+## Installation
 
-YOLO11n and ByteTrack are existing components. The project work is the lane path, the association and evidence rules, and the single-pass application around them. The frame loop and regression are described in [Phase 8 integration](docs/phase8_integration.md).
-
-## Results
-
-The numbers below come from one 1920×1080 recording and a small exploratory review. They are not an independent benchmark. The eight stabilized episodes match the earlier Phase 6 tables. They were not independently verified as physical approach events.
-
-| Measurement | Result |
-|---|---|
-| Reference video | 1,728 frames, 1920×1080, about 29.97 FPS |
-| Tracked observations | 2,656 |
-| Track IDs | 68 |
-| Detection F1 | 83.87% on 20 reviewed random-subset frames |
-| Lane association, strict accuracy | 18.9% of matched random-subset objects |
-| Definite lane-association coverage | 27.0% |
-| Reproduced Phase 6 episodes | 8/8 |
-| Processing throughput | 34.94 FPS average on an Apple M4, MPS |
-| Automated tests | 136 passing at the end of Phase 8 |
-
-The lane score is low because many objects sit above the fitted lane and stay `UNKNOWN`. Detection F1 is from that 20-frame review, not a full-video mAP. Throughput is the average over this file on this machine, not camera latency. The label set, tracking gaps, and sensitivity checks are in [Phase 7 evaluation](docs/phase7_evaluation.md).
-
-## Quick start
-
-Tested with Python 3.12.16. Commands are run from the repository root. `requirements.txt` pins the environment used here, including PyTorch, Ultralytics, OpenCV, and pytest.
+Tested with Python 3.12.16. Run the commands from the repository root. `requirements.txt` pins PyTorch, Ultralytics, OpenCV, and pytest.
 
 ```bash
 python3 -m venv .venv
@@ -63,24 +38,58 @@ pip install -r requirements.txt
 python -c "from ultralytics import YOLO; YOLO('yolo11n.pt')"
 ```
 
-The last command downloads `yolo11n.pt` into the working directory. The application expects that file before it builds the detector. Weights, the original reference video, and generated experiment CSV files are not stored in Git.
+The last command downloads `yolo11n.pt` into the working directory. The application expects that file before it builds the detector. Weights, raw videos, extracted frames, and generated run directories are not stored in Git.
 
-The default device is `mps`. On a machine without Apple Metal, pass `--device cpu` or `--device cuda`. If `mps` or `cuda` is requested and unavailable, the run stops. It does not switch to CPU. Omit `--config` to use the built-in defaults, or pass `--config configs/roadvision.yaml`. Paths are relative to the working directory.
+The default device is `mps`. On a machine without Apple Metal, pass `--device cpu` or `--device cuda`. If `mps` or `cuda` is requested and unavailable, the run stops. It does not switch to CPU.
+
+## CLI
 
 ```bash
 python -m roadvision run --input path/to/video.mp4 --output runs/demo --max-frames 100
 ```
 
-`--max-frames 100` is a short smoke test. Omit it to process the whole file. Flags override the loaded settings for that process only.
+`--max-frames 100` is a short smoke test. Omit it to process the whole file. Flags override the loaded settings for that process only. Omit `--config` to use the built-in defaults, or pass `--config configs/roadvision.yaml`.
 
-The output directory receives four files:
+| Flag | Effect |
+|---|---|
+| `--input` | Driving video. Overrides `video.input_path`. |
+| `--output` | Directory for the four outputs. Overrides `video.output_dir`. |
+| `--config` | YAML configuration. |
+| `--device cpu\|mps\|cuda` | Inference device. |
+| `--backend pytorch\|onnx-coreml` | Inference backend. `pytorch` is the default. |
+| `--model` | Weights or ONNX file. |
+| `--max-frames` | Stop after this many frames. |
+| `--profile` | Write frame timings and synchronize MPS or CUDA after inference. |
+
+A missing video, missing weights, or unavailable accelerator prints `error: ...` and exits with status 1.
+
+The input is one video file that OpenCV can read. The output directory receives:
 
 - `annotated.mp4` — lane polygon, track id, class, lane color, and any approach label, plus an on-frame disclaimer.
 - `observations.csv` — one row per tracked object, including lane status, growth, approach state, evidence, and event state.
 - `events.csv` — completed evidence episodes. Zero rows is a valid result.
 - `metadata.json` — effective configuration, video properties, counts, and timing.
 
-A missing video, missing weights, or unavailable accelerator prints `error: ...` and exits with status 1.
+## Inference backends
+
+PyTorch is the default and the backend used for the published recording. An experimental ONNX Runtime Core ML session is available on Apple Silicon with `--backend onnx-coreml`, `--device cpu`, and an existing static FP32 `yolo11n.onnx`. It is not selected unless you ask for it, and it does not fall back to PyTorch. Setup and the known numerical differences are in [Optional Core ML backend](docs/optional_coreml_backend.md).
+
+## Project status
+
+RoadVision v1.0 is the CLI above. Phase 0 recorded Apple Silicon profiling and the experimental Core ML path. Phases 1.1–1.4 froze a six-recording evaluation dataset. Phase 1.5 built the metrics, a 39-frame development subset, Person A review tooling, an automated second pass, and proxy diagnostics.
+
+The proxy numbers are **not** independently validated accuracy. No held-out benchmark accuracy has been established. The full independent evaluation remains incomplete until a second person adjudicates the subset.
+
+## Testing
+
+```bash
+python -m pytest tests -q
+python -m roadvision --help
+```
+
+Pushes to `main` and pull requests run `python -m pytest tests -q` on Ubuntu with Python 3.12. The job installs `requirements.txt`. It does not download model weights or the reference video. Tests that need those local files skip.
+
+Passing tests check the implemented behavior. They do not certify driving performance.
 
 ## Limitations
 
@@ -92,38 +101,37 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 - Tracks can gap or fragment. A repeated id is a tracker identity, not proof of one physical object.
 - Image-space expansion does not establish that a vehicle is approaching. The inverse-expansion proxy is not a measured time to collision.
 - There is no validated metric time-to-collision and no collision-warning function.
-- The manual review uses one recording and a small, partly prediction-informed annotation set.
+- The v1.0 manual review uses one recording and a small, partly prediction-informed annotation set.
+- The 39-frame proxy metrics use model-assisted reference labels. They are not a verified benchmark.
+
+## Roadmap
+
+| Phase | State |
+|---|---|
+| v1.0 CLI, detection, tracking, lane, and approach events | Implemented |
+| Phase 0, profiling and experimental Core ML | Recorded |
+| Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
+| Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
+| Phase 2, model accuracy improvements | Deferred |
+| Phase 3, web application | Next, not started |
+
+Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 
 ## Repository
 
 | Path | Contents |
 |---|---|
-| `roadvision/` | Current application and CLI |
-| `src/` | Reusable perception and motion algorithms |
-| `scripts/` | Reproducible experiments and evaluation |
-| `scripts/legacy/` | Superseded historical experiments, kept for reference |
+| `roadvision/` | Application and CLI |
+| `src/` | Lane, association, and motion algorithms |
+| `configs/` | Application and tracker settings |
+| `scripts/` | Reproducible experiments |
+| `scripts/legacy/` | Superseded experiments, kept for reference |
 | `tests/` | Automated validation |
-| `docs/` | Technical notes |
+| `docs/` | Technical notes and the development history |
+| `evaluation/` | Annotation protocol, frozen dataset manifests, metrics, and the 39-frame subset |
+| `data/`, `runs/` | Local video, frames, weights, and generated outputs. Not part of Git |
 
-`python -m roadvision` is the application. The Phase 5–8 reproduction scripts stay in `scripts/`. The archived experiments are not part of that command. See [scripts/legacy/README.md](scripts/legacy/README.md).
-
-- [Phase 7 evaluation](docs/phase7_evaluation.md) — detection, lane, tracking, and episode audit.
-- [Phase 8 integration](docs/phase8_integration.md) — pipeline, full-video regression, and the one approach-label difference.
-- [Phase 6 approach evidence](docs/phase6_risk_assessment.md), [Phase 5 distance experiments](docs/phase5_motion_estimation.md), [tracking](docs/tracking_experiments.md), and [association](docs/association_experiments.md) record the earlier choices. Phase 5 is not an input to approach classification.
-
-```bash
-python -m pytest tests -q
-```
-
-Passing tests check the implemented behavior. They do not certify driving performance. Replay and published-CSV checks skip, rather than fail, when the local reference video or Phase 6 tables are absent. Those artifacts are not part of a fresh clone.
-
-## Optional Core ML backend
-
-PyTorch on MPS is the default. An experimental ONNX Runtime Core ML session is available on Apple Silicon with `--backend onnx-coreml`, `--device cpu`, and an existing static FP32 `yolo11n.onnx`. It is not a collision warning and it is not selected unless you ask for it. Setup, the export settings, and the known numerical differences are in [Optional Core ML backend](docs/optional_coreml_backend.md).
-
-## Continuous integration
-
-Pushes to `main` and pull requests run `python -m pytest tests -q` on Ubuntu with Python 3.12. The job installs `requirements.txt`. It does not download model weights or the reference video. Tests that need those local files skip.
+`python -m roadvision` is the application. The older reproduction scripts stay in `scripts/`. See [scripts/legacy/README.md](scripts/legacy/README.md).
 
 ## License
 

@@ -1,6 +1,8 @@
 # Independent perception evaluation
 
-This directory defines the next RoadVision benchmark. It does not replace the Phase 7 audit, and it does not contain videos.
+This directory defines the independent RoadVision benchmark. It does not replace the Phase 7 audit, and it does not contain videos.
+
+The six-sequence dataset is frozen in [the freeze record](freeze/independent_dataset_freeze.json). Evaluation engineering for the 39-frame development subset is recorded in [the Phase 1.5 status](phase_1_5_status.md). That work did not produce a verified accuracy number. The collection rules below are the design that was executed, not an open request to gather a new dataset.
 
 Phase 7 measured one local drive, `data/videos/test_drive.mp4`, with 1,728 frames. `scripts/create_evaluation_dataset.py` drew 60 timeline-stratified frames with seed 42 and then added 20 challenge frames from the system's own events, crowded frames, and `UNKNOWN` lane labels. Twenty-four frames are marked reviewed. The annotation file has 58 boxes on 25 frames, all of them `car` or `truck`, and frame 581 is annotated without a reviewed flag. Some boxes were edited after the predictions were on screen. Lane labels in that file use `UNKNOWN`, which is also the software's refusal label. Object ids restart every frame, so they are not tracks.
 
@@ -128,4 +130,4 @@ The six recordings, their splits, and their sampled indexes are frozen in [the f
 
 - The anonymized annotator ids and who performs adjudication.
 - Whether the 90-frame tracking windows should grow after a timed pilot.
-- When, if ever, to compute the first mAP or HOTA number. The tables have to be collected and frozen first.
+- A proxy mAP and HOTA now exist for the 39-frame subset. They use Person A's model-assisted labels and are not a verified benchmark. The first verified number still waits for a second person.

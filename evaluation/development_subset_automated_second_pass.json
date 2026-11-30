@@ -1,0 +1,46 @@
+{
+  "label_origin": "automated_second_pass",
+  "reviewer": null,
+  "adjudicated": false,
+  "exhaustive": false,
+  "exhaustive_scan_tags_added": 0,
+  "model": "yolov8m",
+  "weights": "/Users/ameboz/.cvat-local/weights/yolov8m.pt",
+  "weights_sha256": "5d4a90cdc7a21786cc59cd19778e9eafff836df9e2da32524737c7ee6efe4fe5",
+  "ultralytics": "8.4.193",
+  "confidence": 0.35,
+  "classes": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    7
+  ],
+  "minimum_side_px": 16,
+  "device": "mps",
+  "tracker": "ultralytics bytetrack.yaml",
+  "independent_of": "RoadVision yolo11n.pt and Person A annotations",
+  "timestamp": "20261130T131131Z",
+  "tasks": {
+    "detection": 12,
+    "tracking": 14
+  },
+  "unchanged_tasks": [
+    11,
+    13
+  ],
+  "boxes": {
+    "detection": 83,
+    "tracking": 79
+  },
+  "unresolved": {
+    "lane_no_independent_evidence": 162,
+    "occlusion_overlap": 6,
+    "truncation_near_border": 10,
+    "difficulty_uncertain": 84
+  },
+  "predictions": "/Users/ameboz/roadvision/data/evaluation/prepared/development_subset/automated_second_pass/predictions.json",
+  "empty_backup": "/Users/ameboz/roadvision/data/evaluation/prepared/development_subset/backups/task12_before_automated_second_pass_20261130T131131Z.json",
+  "note": "This pass is an automated second annotator. Restore the empty backup before a human uses jobs 12 and 14."
+}

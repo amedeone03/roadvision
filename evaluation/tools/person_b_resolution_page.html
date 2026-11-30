@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Person B adjudication</title>
+<style>
+  body { margin: 0; background: #161616; color: #eee; font: 15px/1.4 sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; }
+  .warn { color: #f0c674; }
+  label { display: block; margin: 12px 0; }
+  input, select, button { font: inherit; }
+  button { margin-right: 8px; }
+  article { border-top: 1px solid #333; padding: 16px 0; }
+  .frame { position: relative; display: inline-block; max-width: 100%; }
+  img { display: block; max-width: 100%; height: auto; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .a { color: #8ec5ff; } .b { color: #ffc46b; }
+  .redraw { display: none; margin-top: 8px; }
+  .redraw.open { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Person B adjudication</h1>
+  <p class="warn">This page is for after your own annotations are saved. Approving an agreement does not run scoring, and it does not change Person A's CVAT jobs.</p>
+  <label>Your reviewer id <input id="who" autocomplete="off"></label>
+  <p id="agreements"></p>
+  <button id="approve">I approve the agreeing objects as the adjudicated result</button>
+  <section id="list"></section>
+  <p><button id="finalize">Save the approval tables</button> <span id="status"></span></p>
+</main>
+<script>
+const who = document.getElementById("who");
+let state = null;
+
+async function load() {
+  state = await (await fetch("/api/state")).json();
+  who.value = state.adjudicator_id || "";
+  document.getElementById("agreements").textContent =
+    state.agreements.length + " agreeing objects are not adjudicated"
+    + (state.agreements_approved ? " — approval recorded" : "");
+  const list = document.getElementById("list");
+  list.replaceChildren();
+  for (const item of state.items) list.append(card(item));
+}
+
+function card(item) {
+  const block = document.createElement("article");
+  const title = document.createElement("h2");
+  title.textContent = item.video_id + " source " + item.source_frame + " — " + item.reasons.join(", ");
+  block.append(title);
+  if (item.image && item.width && item.height) block.append(picture(item));
+  block.append(line("A", item.person_a));
+  block.append(line("B", item.person_b));
+  for (const decision of ["accept_a", "accept_b", "redraw"]) {
+    const button = document.createElement("button");
+    button.textContent = decision === "accept_a" ? "Accept A" : decision === "accept_b" ? "Accept B" : "Redraw";
+    if (item.decision === decision) button.disabled = true;
+    button.onclick = () => saveDecision(item, decision, block);
+    block.append(button);
+  }
+  const form = document.createElement("div");
+  form.className = "redraw";
+  for (const name of ["class_name", "x1", "y1", "x2", "y2", "lane_membership", "occlusion", "truncation", "difficulty", "track_id"]) {
+    const input = document.createElement("input");
+    input.placeholder = name;
+    input.dataset.name = name;
+    form.append(input);
+  }
+  const use = document.createElement("button");
+  use.textContent = "Save redraw";
+  use.onclick = () => saveDecision(item, "redraw", block, form);
+  form.append(use);
+  block.append(form);
+  return block;
+}
+
+function picture(item) {
+  const wrap = document.createElement("div");
+  wrap.className = "frame";
+  const image = document.createElement("img");
+  image.src = "/media/" + item.image;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 " + item.width + " " + item.height);
+  for (const [side, color] of [["person_a", "#8ec5ff"], ["person_b", "#ffc46b"]]) {
+    const box = item[side];
+    if (!box) continue;
+    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rect.setAttribute("x", box.x1);
+    rect.setAttribute("y", box.y1);
+    rect.setAttribute("width", box.x2 - box.x1);
+    rect.setAttribute("height", box.y2 - box.y1);
+    rect.setAttribute("fill", "none");
+    rect.setAttribute("stroke", color);
+    rect.setAttribute("stroke-width", Math.max(item.width, item.height) / 300);
+    svg.append(rect);
+  }
+  wrap.append(image, svg);
+  return wrap;
+}
+
+function line(name, box) {
+  const row = document.createElement("p");
+  row.className = name === "A" ? "a" : "b";
+  row.textContent = box
+    ? name + " " + box.class_name + " lane " + box.lane_membership + " occlusion " + box.occlusion
+      + " truncation " + box.truncation + " difficulty " + box.difficulty + " track " + box.track_id
+    : name + " has no object";
+  return row;
+}
+
+async function post(path, payload) {
+  const response = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+  const text = await response.text();
+  if (!response.ok) throw new Error(text);
+}
+
+async function saveDecision(item, decision, block, form) {
+  let redraw = null;
+  if (decision === "redraw") {
+    if (!form.classList.contains("open")) { form.classList.add("open"); return; }
+    redraw = {};
+    for (const input of form.querySelectorAll("input")) redraw[input.dataset.name] = input.value;
+  }
+  await post("/api/decision", {item_id: item.item_id, decision, redraw});
+  await load();
+}
+
+who.onchange = async () => {
+  await post("/api/adjudicator", {adjudicator_id: who.value});
+  document.getElementById("status").textContent = "reviewer id saved";
+};
+document.getElementById("approve").onclick = async () => {
+  await post("/api/agreements", {confirm: true, adjudicator_id: who.value});
+  await load();
+};
+document.getElementById("finalize").onclick = async () => {
+  try {
+    await post("/api/finalize", {confirm: true});
+    document.getElementById("status").textContent = "approval tables saved; scoring was not run";
+  } catch (error) {
+    document.getElementById("status").textContent = error.message;
+  }
+};
+load();
+</script>
+</body>
+</html>
