@@ -7,6 +7,11 @@ Start with:
 Only one worker should run against a given job database. On startup the worker
 takes a PID lock. If a previous worker died while a job was marked running,
 those jobs are marked failed before polling resumes.
+
+Browser playback packaging is required for new jobs: after RoadVision writes
+the four analysis artifacts, the worker must produce playback.mp4 (H.264) before
+marking the job completed. Packaging failures preserve the original artifacts,
+delete incomplete playback files, and mark the job failed.
 """
 
 from __future__ import annotations
@@ -21,6 +26,7 @@ from pathlib import Path
 
 from backend import settings
 from backend.db import (
+    COMPLETED_ARTIFACTS,
     REQUIRED_ARTIFACTS,
     claim_next_job,
     connect,
@@ -30,6 +36,7 @@ from backend.db import (
     mark_failed,
 )
 from backend.uploads import STORED_FILENAME
+from backend.video_packaging import PackagingError, package_for_browser
 
 _lock_held = False
 
@@ -151,8 +158,25 @@ def process_claimed_job(connection, job: dict) -> dict:
     except Exception as exc:
         return mark_failed(connection, job_id, error=sanitize_error(str(exc)))
 
-    artifacts = list_present_artifacts(output_dir)
-    return mark_completed(connection, job_id, artifacts=artifacts)
+    analysis_artifacts = list_present_artifacts(output_dir)
+    try:
+        package_for_browser(output_dir)
+    except PackagingError as exc:
+        return mark_failed(
+            connection,
+            job_id,
+            error=sanitize_error(f"browser packaging failed: {exc}"),
+            artifacts=analysis_artifacts,
+        )
+    except Exception as exc:
+        return mark_failed(
+            connection,
+            job_id,
+            error=sanitize_error(f"browser packaging failed: {exc}"),
+            artifacts=analysis_artifacts,
+        )
+
+    return mark_completed(connection, job_id, artifacts=list(COMPLETED_ARTIFACTS))
 
 
 def recover_after_crash(connection) -> int:

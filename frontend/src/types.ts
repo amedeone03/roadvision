@@ -23,7 +23,32 @@ export type JobStatusResponse = {
   finished_at: string | null
   error: string | null
   artifacts: string[]
+  playback_available?: boolean
 }
+
+export type JobSummaryResponse = {
+  job_id: string
+  frames_processed: number | null
+  observation_count: number | null
+  episode_count: number | null
+  accepted_lane_frames: number | null
+  elapsed_seconds: number | null
+  processing_fps: number | null
+  video_width: number | null
+  video_height: number | null
+  video_fps: number | null
+  model_name: string | null
+  device: string | null
+  backend: string | null
+  playback_available?: boolean
+}
+
+export type ArtifactName =
+  | 'annotated.mp4'
+  | 'playback.mp4'
+  | 'observations.csv'
+  | 'events.csv'
+  | 'metadata.json'
 
 export type UiPhase =
   | 'idle'

@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from backend import settings
 from backend import worker as worker_module
 from backend.db import (
+    COMPLETED_ARTIFACTS,
     REQUIRED_ARTIFACTS,
     claim_next_job,
     connect,
@@ -20,6 +21,7 @@ from backend.db import (
     init_db,
     insert_job,
 )
+from backend.video_packaging import PackagingError
 from backend.main import app
 from backend.uploads import STORED_FILENAME
 
@@ -192,22 +194,61 @@ def test_worker_success_with_mocked_subprocess(api_env, tmp_path, monkeypatch):
 
         return Result()
 
+    def fake_package(output_dir, force=False):
+        path = output_dir / "playback.mp4"
+        path.write_bytes(b"h264")
+        return path
+
     monkeypatch.setattr(worker_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(worker_module, "package_for_browser", fake_package)
 
     with connect() as connection:
         result = worker_module.poll_once(connection)
 
     assert result["status"] == "completed"
     assert result["job_id"] == job_id
-    assert result["artifacts"] == list(REQUIRED_ARTIFACTS)
-    assert set(result["artifacts"]) == set(REQUIRED_ARTIFACTS)
+    assert result["artifacts"] == list(COMPLETED_ARTIFACTS)
 
     status = client.get(f"/api/jobs/{job_id}").json()
     assert status["status"] == "completed"
-    assert status["artifacts"] == list(REQUIRED_ARTIFACTS)
+    assert status["artifacts"] == list(COMPLETED_ARTIFACTS)
     assert status["error"] is None
+    assert status["playback_available"] is True
+    for name in COMPLETED_ARTIFACTS:
+        assert (api_env["job_output"] / job_id / name).is_file()
+
+
+def test_worker_packaging_failure_preserves_analysis_artifacts(api_env, tmp_path, monkeypatch):
+    video_id = _upload_video(api_env, tmp_path)
+    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+
+    def fake_run(command, capture_output, text, timeout, check):
+        output_dir = Path(command[command.index("--output") + 1])
+        _write_required_artifacts(output_dir)
+
+        class Result:
+            returncode = 0
+            stdout = "ok"
+            stderr = ""
+
+        return Result()
+
+    monkeypatch.setattr(worker_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(
+        worker_module,
+        "package_for_browser",
+        lambda *args, **kwargs: (_ for _ in ()).throw(PackagingError("ffmpeg missing")),
+    )
+
+    with connect() as connection:
+        result = worker_module.poll_once(connection)
+
+    assert result["status"] == "failed"
+    assert "browser packaging failed" in result["error"]
+    assert result["artifacts"] == list(REQUIRED_ARTIFACTS)
     for name in REQUIRED_ARTIFACTS:
         assert (api_env["job_output"] / job_id / name).is_file()
+    assert not (api_env["job_output"] / job_id / "playback.mp4").exists()
 
 
 def test_worker_failure_marks_job_failed(api_env, tmp_path, monkeypatch):

@@ -16,6 +16,11 @@ REQUIRED_ARTIFACTS = (
     "events.csv",
     "metadata.json",
 )
+PLAYBACK_ARTIFACT = "playback.mp4"
+# Artifacts listed when a job is fully completed and browser-ready.
+COMPLETED_ARTIFACTS = REQUIRED_ARTIFACTS + (PLAYBACK_ARTIFACT,)
+# Files the HTTP API is allowed to serve.
+SERVED_ARTIFACTS = COMPLETED_ARTIFACTS
 
 
 def utc_now() -> str:
@@ -151,15 +156,36 @@ def mark_failed(
     *,
     error: str,
     finished_at: str | None = None,
+    artifacts: list[str] | None = None,
 ) -> dict | None:
     finished = finished_at or utc_now()
     connection.execute(
         """
         UPDATE jobs
-        SET status = 'failed', finished_at = ?, error = ?, artifacts = '[]'
+        SET status = 'failed', finished_at = ?, error = ?, artifacts = ?
         WHERE job_id = ?
         """,
-        (finished, error, job_id),
+        (finished, error, json.dumps(list(artifacts or [])), job_id),
+    )
+    connection.commit()
+    return get_job(connection, job_id)
+
+
+def update_artifacts(
+    connection: sqlite3.Connection,
+    job_id: str,
+    *,
+    artifacts: list[str],
+) -> dict | None:
+    """Update artifact names without changing job status or timestamps."""
+
+    connection.execute(
+        """
+        UPDATE jobs
+        SET artifacts = ?
+        WHERE job_id = ?
+        """,
+        (json.dumps(list(artifacts)), job_id),
     )
     connection.commit()
     return get_job(connection, job_id)

@@ -82,7 +82,7 @@ The proxy numbers are **not** independently validated accuracy. No held-out benc
 
 ## Local web application
 
-The FastAPI backend accepts uploads and creates jobs. A separate worker runs the existing RoadVision CLI. The React frontend uploads a video, starts analysis, and polls job status.
+The FastAPI backend accepts uploads and creates jobs. A separate worker runs the existing RoadVision CLI. The React frontend uploads a video, starts analysis, polls job status, and shows a results dashboard for completed jobs.
 
 Requires **Node.js 20+** (Node 22 is fine) for the frontend.
 
@@ -114,6 +114,11 @@ Vite proxies `/api` and `/health` to `http://127.0.0.1:8000`, so the browser tal
 - Upload: `POST /api/videos` (multipart form field `file`, MP4 only)
 - Create job: `POST /api/jobs` with JSON `{"video_id": "<uuid>"}`
 - Job status: `GET /api/jobs/{job_id}`
+- Analysis summary: `GET /api/jobs/{job_id}/summary`
+- Artifact file: `GET /api/jobs/{job_id}/artifacts/{artifact_name}`
+  - Allowed names: `annotated.mp4`, `playback.mp4`, `observations.csv`, `events.csv`, `metadata.json`
+  - Add `?download=true` for a `Content-Disposition: attachment` download
+  - Video responses advertise `Accept-Ranges: bytes` so the browser can seek
 
 A successful upload returns HTTP 201 with `video_id`, the original `filename`, `size_bytes`, and `status: uploaded`. Files are stored under `data/uploads/<video_id>/video.mp4`. That directory is gitignored. The client filename is never used as a filesystem path.
 
@@ -123,7 +128,46 @@ A new job returns HTTP 202 with `status: queued`. The worker claims it, runs:
 python -m roadvision run --input data/uploads/<video_id>/video.mp4 --output runs/jobs/<job_id>
 ```
 
-and writes `annotated.mp4`, `observations.csv`, `events.csv`, and `metadata.json` under `runs/jobs/<job_id>/`. Job metadata lives in the gitignored SQLite file `data/api/jobs.sqlite`. API responses list artifact names only; they never include absolute server paths. Artifact download and annotated playback are not implemented yet (Milestone 5).
+and writes `annotated.mp4`, `observations.csv`, `events.csv`, and `metadata.json` under `runs/jobs/<job_id>/`. It then packages a browser-compatible `playback.mp4` with FFmpeg (H.264 / yuv420p / `+faststart`). A new job is marked `completed` only after that packaging step succeeds. If packaging fails, the four analysis artifacts are preserved on disk, incomplete `playback.mp4` files are removed, and the job is marked `failed` with a sanitized packaging error.
+
+Job metadata lives in the gitignored SQLite file `data/api/jobs.sqlite`. API responses never include absolute server paths.
+
+When a job completes, the frontend results view shows:
+
+- An HTML5 player sourced from `playback.mp4`
+- A summary from `metadata.json` (frames, observations, approach-evidence episodes, duration, resolution/FPS, model/device)
+- Download links for the four original analysis artifacts (`annotated.mp4` remains available)
+
+Example artifact download:
+
+```bash
+curl -L -o annotated.mp4 \
+  "http://127.0.0.1:8000/api/jobs/<JOB_ID>/artifacts/annotated.mp4?download=true"
+```
+
+### FFmpeg requirement
+
+Browser packaging needs `ffmpeg` and `ffprobe` on `PATH`.
+
+```bash
+# macOS (Homebrew)
+brew install ffmpeg
+
+# Debian/Ubuntu
+sudo apt-get update && sudo apt-get install -y ffmpeg
+```
+
+Optional overrides: `ROADVISION_FFMPEG_BIN`, `ROADVISION_FFPROBE_BIN`, `ROADVISION_PACKAGING_TIMEOUT_SECONDS` (default 600).
+
+### Older completed jobs
+
+Jobs completed before packaging was required may only have `annotated.mp4`. Generate playback without re-running inference:
+
+```bash
+python -m backend.package_playback <JOB_ID>
+```
+
+Use `--force` to rebuild an existing `playback.mp4`. The command validates the job UUID, requires a completed job with `annotated.mp4`, skips valid existing playback files by default, and updates the job artifact list without changing inference timestamps.
 
 Job states: `queued` → `running` → `completed` or `failed`.
 
@@ -140,6 +184,9 @@ Optional environment overrides:
 | `ROADVISION_WORKER_POLL_SECONDS` | `2` | Idle poll interval |
 | `ROADVISION_WORKER_JOB_TIMEOUT_SECONDS` | `3600` | Per-job subprocess timeout |
 | `ROADVISION_WORKER_DEVICE` | _(empty)_ | Optional `--device` for the CLI (`cpu`, `mps`, or `cuda`) |
+| `ROADVISION_FFMPEG_BIN` | `ffmpeg` | FFmpeg executable for H.264 packaging |
+| `ROADVISION_FFPROBE_BIN` | `ffprobe` | ffprobe executable for playback validation |
+| `ROADVISION_PACKAGING_TIMEOUT_SECONDS` | `600` | Max seconds for packaging or probing |
 
 Example:
 
@@ -186,7 +233,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | In progress — Milestone 4 React frontend |
+| Phase 3, web application | In progress — Milestone 5.1 browser playback packaging |
 
 Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 

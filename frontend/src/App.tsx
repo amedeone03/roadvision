@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { createJob, getJob, uploadVideo } from './api'
+import ResultsPanel from './ResultsPanel'
 import type { JobStatusResponse, UiPhase } from './types'
 import { ApiError } from './types'
 
@@ -15,6 +16,17 @@ function formatBytes(size: number): string {
     return `${(size / 1024).toFixed(1)} KB`
   }
   return `${(size / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function formatTimestamp(value: string | null | undefined): string {
+  if (!value) {
+    return '—'
+  }
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+  return date.toLocaleString()
 }
 
 function isMp4File(file: File): boolean {
@@ -182,6 +194,7 @@ export default function App() {
         finished_at: null,
         error: null,
         artifacts: [],
+        playback_available: false,
       })
       setPhase(created.status)
     } catch (err) {
@@ -196,6 +209,7 @@ export default function App() {
   }
 
   const busy = isBusy(phase)
+  const showResults = phase === 'completed' && job?.status === 'completed'
 
   return (
     <div className="page">
@@ -203,8 +217,8 @@ export default function App() {
         <p className="eyebrow">RoadVision</p>
         <h1>Experimental dashcam video analysis</h1>
         <p className="lede">
-          Upload an MP4, run the existing RoadVision pipeline, and watch the job
-          move from queued to completed.
+          Upload an MP4, run the existing RoadVision pipeline, and inspect the
+          annotated video with approach-evidence episode counts.
         </p>
       </header>
 
@@ -262,40 +276,29 @@ export default function App() {
           {job ? (
             <dl className="details">
               <div>
-                <dt>Job ID</dt>
-                <dd data-testid="job-id">{job.job_id}</dd>
-              </div>
-              <div>
-                <dt>Video ID</dt>
-                <dd>{job.video_id}</dd>
-              </div>
-              <div>
                 <dt>Created</dt>
-                <dd>{job.created_at}</dd>
+                <dd>{formatTimestamp(job.created_at)}</dd>
               </div>
               {job.started_at ? (
                 <div>
                   <dt>Started</dt>
-                  <dd>{job.started_at}</dd>
+                  <dd>{formatTimestamp(job.started_at)}</dd>
                 </div>
               ) : null}
               {job.finished_at ? (
                 <div>
                   <dt>Finished</dt>
-                  <dd>{job.finished_at}</dd>
+                  <dd>{formatTimestamp(job.finished_at)}</dd>
                 </div>
               ) : null}
+              <div>
+                <dt>Job ID</dt>
+                <dd data-testid="job-id">{job.job_id}</dd>
+              </div>
             </dl>
           ) : (
             <p className="muted">No analysis job yet.</p>
           )}
-
-          {phase === 'completed' ? (
-            <p className="message success" role="status">
-              Analysis completed. Artifact download and playback arrive in the
-              next milestone.
-            </p>
-          ) : null}
 
           {error ? (
             <p className="message error" role="alert">
@@ -305,10 +308,13 @@ export default function App() {
         </section>
       </main>
 
+      {showResults && job ? <ResultsPanel job={job} /> : null}
+
       <footer className="notice">
-        RoadVision provides experimental image-space analysis. It is not a
-        validated collision-warning system and must not be used for driving-safety
-        decisions.
+        RoadVision provides experimental image-space analysis. Approach-evidence
+        episodes are not validated collision warnings, near-miss labels, or
+        physical time-to-collision estimates. Do not use RoadVision for
+        driving-safety decisions.
       </footer>
     </div>
   )

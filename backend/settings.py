@@ -26,3 +26,8 @@ WORKER_JOB_TIMEOUT_SECONDS = int(os.environ.get("ROADVISION_WORKER_JOB_TIMEOUT_S
 
 # Optional CLI device override for the worker (cpu, mps, or cuda). Empty keeps RoadVision defaults.
 WORKER_DEVICE = os.environ.get("ROADVISION_WORKER_DEVICE", "").strip()
+
+# Browser-compatible H.264 packaging (FFmpeg). Required before a new job is marked completed.
+FFMPEG_BIN = os.environ.get("ROADVISION_FFMPEG_BIN", "ffmpeg")
+FFPROBE_BIN = os.environ.get("ROADVISION_FFPROBE_BIN", "ffprobe")
+PACKAGING_TIMEOUT_SECONDS = int(os.environ.get("ROADVISION_PACKAGING_TIMEOUT_SECONDS", "600"))

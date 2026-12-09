@@ -71,6 +71,8 @@ def fetch_job(job_id: str) -> dict:
 def public_job_view(job: dict) -> dict:
     """Shape a database row for the API. Absolute filesystem paths stay internal."""
 
+    artifacts = list(job.get("artifacts") or [])
+    playback_path = job_output_dir(job["job_id"]) / "playback.mp4"
     return {
         "job_id": job["job_id"],
         "video_id": job["video_id"],
@@ -79,5 +81,6 @@ def public_job_view(job: dict) -> dict:
         "started_at": job.get("started_at"),
         "finished_at": job.get("finished_at"),
         "error": job.get("error"),
-        "artifacts": list(job.get("artifacts") or []),
+        "artifacts": artifacts,
+        "playback_available": playback_path.is_file(),
     }

@@ -1,0 +1,173 @@
+"""Serve completed-job artifacts and build analysis summaries."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi import HTTPException
+from fastapi.responses import FileResponse
+
+from backend.db import PLAYBACK_ARTIFACT, SERVED_ARTIFACTS
+from backend.jobs import fetch_job, is_uuid, job_output_dir
+
+ARTIFACT_MEDIA_TYPES = {
+    "annotated.mp4": "video/mp4",
+    "playback.mp4": "video/mp4",
+    "observations.csv": "text/csv; charset=utf-8",
+    "events.csv": "text/csv; charset=utf-8",
+    "metadata.json": "application/json",
+}
+
+
+def require_completed_job(job_id: str) -> dict:
+    job = fetch_job(job_id)
+    if job["status"] != "completed":
+        raise HTTPException(status_code=409, detail="job is not completed")
+    return job
+
+
+def resolve_artifact_path(job: dict, artifact_name: str) -> Path:
+    if artifact_name not in SERVED_ARTIFACTS:
+        raise HTTPException(status_code=400, detail="unsupported artifact name")
+    if "/" in artifact_name or "\\" in artifact_name or ".." in artifact_name:
+        raise HTTPException(status_code=400, detail="unsupported artifact name")
+
+    output_dir = job_output_dir(job["job_id"]).resolve()
+    candidate = (output_dir / artifact_name).resolve()
+    try:
+        candidate.relative_to(output_dir)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="unsupported artifact name") from exc
+
+    if not candidate.is_file():
+        raise HTTPException(status_code=404, detail="artifact file is missing")
+    return candidate
+
+
+def artifact_response(job_id: str, artifact_name: str, *, download: bool = False) -> FileResponse:
+    job = require_completed_job(job_id)
+    path = resolve_artifact_path(job, artifact_name)
+    media_type = ARTIFACT_MEDIA_TYPES[artifact_name]
+    if download:
+        return FileResponse(
+            path,
+            media_type=media_type,
+            filename=artifact_name,
+            content_disposition_type="attachment",
+        )
+    return FileResponse(
+        path,
+        media_type=media_type,
+        filename=artifact_name,
+        content_disposition_type="inline",
+    )
+
+
+def playback_available(job: dict) -> bool:
+    artifacts = job.get("artifacts") or []
+    if PLAYBACK_ARTIFACT in artifacts:
+        return (job_output_dir(job["job_id"]) / PLAYBACK_ARTIFACT).is_file()
+    return (job_output_dir(job["job_id"]) / PLAYBACK_ARTIFACT).is_file()
+
+
+def _as_int(value) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _as_float(value) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _basename(value) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return Path(value).name
+
+
+def summarize_metadata(document: dict) -> dict:
+    """Extract only fields supported by RoadVision metadata.json."""
+
+    video = document.get("video") if isinstance(document.get("video"), dict) else {}
+    counts = document.get("counts") if isinstance(document.get("counts"), dict) else {}
+    timing = document.get("timing") if isinstance(document.get("timing"), dict) else {}
+    model = document.get("model") if isinstance(document.get("model"), dict) else {}
+    configuration = (
+        document.get("configuration")
+        if isinstance(document.get("configuration"), dict)
+        else {}
+    )
+    detector = (
+        configuration.get("detector")
+        if isinstance(configuration.get("detector"), dict)
+        else {}
+    )
+    backend = document.get("backend") if isinstance(document.get("backend"), dict) else {}
+
+    frames_processed = _as_int(video.get("frames_processed"))
+    observation_count = _as_int(counts.get("observations"))
+    episode_count = _as_int(counts.get("episodes"))
+    accepted_lane_frames = _as_int(counts.get("accepted_lane_frames"))
+    elapsed_seconds = _as_float(timing.get("elapsed_seconds"))
+    processing_fps = _as_float(timing.get("frames_per_second"))
+    video_width = _as_int(video.get("width"))
+    video_height = _as_int(video.get("height"))
+    video_fps = _as_float(video.get("fps"))
+    model_name = _basename(model.get("path"))
+    device = model.get("device") if isinstance(model.get("device"), str) else None
+    backend_name = None
+    if isinstance(backend.get("name"), str):
+        backend_name = backend["name"]
+    elif isinstance(detector.get("backend"), str):
+        backend_name = detector["backend"]
+
+    return {
+        "frames_processed": frames_processed,
+        "observation_count": observation_count,
+        "episode_count": episode_count,
+        "accepted_lane_frames": accepted_lane_frames,
+        "elapsed_seconds": elapsed_seconds,
+        "processing_fps": processing_fps,
+        "video_width": video_width,
+        "video_height": video_height,
+        "video_fps": video_fps,
+        "model_name": model_name,
+        "device": device,
+        "backend": backend_name,
+    }
+
+
+def build_job_summary(job_id: str) -> dict:
+    job = require_completed_job(job_id)
+    metadata_path = resolve_artifact_path(job, "metadata.json")
+    try:
+        document = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="metadata.json is missing or malformed",
+        ) from exc
+    if not isinstance(document, dict):
+        raise HTTPException(status_code=422, detail="metadata.json is missing or malformed")
+
+    summary = summarize_metadata(document)
+    summary["job_id"] = job_id
+    summary["playback_available"] = playback_available(job)
+    return summary
+
+
+# Re-export for tests that construct paths without a live DB row.
+def safe_job_id(job_id: str) -> str:
+    if not is_uuid(job_id):
+        raise HTTPException(status_code=400, detail="invalid job_id")
+    return job_id

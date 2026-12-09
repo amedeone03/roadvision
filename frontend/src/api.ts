@@ -1,7 +1,9 @@
 import { ApiError } from './types'
 import type {
+  ArtifactName,
   JobCreateResponse,
   JobStatusResponse,
+  JobSummaryResponse,
   VideoUploadResponse,
 } from './types'
 
@@ -36,6 +38,9 @@ async function readErrorMessage(response: Response): Promise<string> {
   }
   if (response.status === 404) {
     return 'The requested resource was not found.'
+  }
+  if (response.status === 409) {
+    return 'The job is not ready for results yet.'
   }
   if (response.status >= 500) {
     return 'The server encountered an error. Try again later.'
@@ -77,4 +82,17 @@ export async function createJob(videoId: string): Promise<JobCreateResponse> {
 
 export async function getJob(jobId: string): Promise<JobStatusResponse> {
   return requestJson<JobStatusResponse>(`/api/jobs/${jobId}`)
+}
+
+export async function getJobSummary(jobId: string): Promise<JobSummaryResponse> {
+  return requestJson<JobSummaryResponse>(`/api/jobs/${jobId}/summary`)
+}
+
+export function artifactUrl(
+  jobId: string,
+  artifactName: ArtifactName,
+  options?: { download?: boolean },
+): string {
+  const params = options?.download ? '?download=true' : ''
+  return `/api/jobs/${jobId}/artifacts/${artifactName}${params}`
 }
