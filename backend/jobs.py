@@ -9,7 +9,10 @@ from fastapi import HTTPException
 
 from backend import settings
 from backend.db import connect, get_job, init_db, insert_job
+from backend.logging_config import get_logger
 from backend.uploads import STORED_FILENAME
+
+logger = get_logger("roadvision.jobs")
 
 
 def is_uuid(value: str) -> bool:
@@ -48,12 +51,14 @@ def create_job(video_id: str) -> dict:
 
     with connect() as connection:
         init_db(connection)
-        return insert_job(
+        job = insert_job(
             connection,
             job_id=job_id,
             video_id=video_id,
             output_dir=relative_output,
         )
+    logger.info("job created job_id=%s video_id=%s", job_id, video_id)
+    return job
 
 
 def fetch_job(job_id: str) -> dict:
@@ -73,6 +78,11 @@ def public_job_view(job: dict) -> dict:
 
     artifacts = list(job.get("artifacts") or [])
     playback_path = job_output_dir(job["job_id"]) / "playback.mp4"
+    playback_ready = (
+        job.get("status") == "completed"
+        and playback_path.is_file()
+        and playback_path.stat().st_size > 0
+    )
     return {
         "job_id": job["job_id"],
         "video_id": job["video_id"],
@@ -82,5 +92,5 @@ def public_job_view(job: dict) -> dict:
         "finished_at": job.get("finished_at"),
         "error": job.get("error"),
         "artifacts": artifacts,
-        "playback_available": playback_path.is_file(),
+        "playback_available": playback_ready,
     }

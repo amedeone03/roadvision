@@ -183,23 +183,15 @@ def test_worker_success_with_mocked_subprocess(api_env, tmp_path, monkeypatch):
     created = client.post("/api/jobs", json={"video_id": video_id}).json()
     job_id = created["job_id"]
 
-    def fake_run(command, capture_output, text, timeout, check):
-        output_dir = Path(command[command.index("--output") + 1])
+    def fake_roadvision(input_path, output_dir):
         _write_required_artifacts(output_dir)
-
-        class Result:
-            returncode = 0
-            stdout = "ok"
-            stderr = ""
-
-        return Result()
 
     def fake_package(output_dir, force=False):
         path = output_dir / "playback.mp4"
         path.write_bytes(b"h264")
         return path
 
-    monkeypatch.setattr(worker_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(worker_module, "run_roadvision", fake_roadvision)
     monkeypatch.setattr(worker_module, "package_for_browser", fake_package)
 
     with connect() as connection:
@@ -222,18 +214,10 @@ def test_worker_packaging_failure_preserves_analysis_artifacts(api_env, tmp_path
     video_id = _upload_video(api_env, tmp_path)
     job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
 
-    def fake_run(command, capture_output, text, timeout, check):
-        output_dir = Path(command[command.index("--output") + 1])
+    def fake_roadvision(input_path, output_dir):
         _write_required_artifacts(output_dir)
 
-        class Result:
-            returncode = 0
-            stdout = "ok"
-            stderr = ""
-
-        return Result()
-
-    monkeypatch.setattr(worker_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(worker_module, "run_roadvision", fake_roadvision)
     monkeypatch.setattr(
         worker_module,
         "package_for_browser",
@@ -255,15 +239,10 @@ def test_worker_failure_marks_job_failed(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
     job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
 
-    def fake_run(command, capture_output, text, timeout, check):
-        class Result:
-            returncode = 2
-            stdout = ""
-            stderr = "model weights missing"
+    def fake_roadvision(input_path, output_dir):
+        raise RuntimeError("roadvision exited with code 2: model weights missing")
 
-        return Result()
-
-    monkeypatch.setattr(worker_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(worker_module, "run_roadvision", fake_roadvision)
 
     with connect() as connection:
         result = worker_module.poll_once(connection)
@@ -278,10 +257,10 @@ def test_worker_timeout_marks_job_failed(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
     job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
 
-    def fake_run(command, capture_output, text, timeout, check):
-        raise worker_module.subprocess.TimeoutExpired(cmd=command, timeout=timeout)
+    def fake_roadvision(input_path, output_dir):
+        raise RuntimeError("processing timed out after 5 seconds")
 
-    monkeypatch.setattr(worker_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(worker_module, "run_roadvision", fake_roadvision)
 
     with connect() as connection:
         result = worker_module.poll_once(connection)
@@ -295,19 +274,12 @@ def test_missing_artifacts_fail_the_job(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
     job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
 
-    def fake_run(command, capture_output, text, timeout, check):
-        output_dir = Path(command[command.index("--output") + 1])
+    def fake_roadvision(input_path, output_dir):
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / "annotated.mp4").write_text("partial", encoding="utf-8")
+        raise RuntimeError("missing required artifacts: observations.csv, events.csv, metadata.json")
 
-        class Result:
-            returncode = 0
-            stdout = "ok"
-            stderr = ""
-
-        return Result()
-
-    monkeypatch.setattr(worker_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(worker_module, "run_roadvision", fake_roadvision)
 
     with connect() as connection:
         result = worker_module.poll_once(connection)
@@ -318,31 +290,50 @@ def test_missing_artifacts_fail_the_job(api_env, tmp_path, monkeypatch):
 
 
 def test_recovery_fails_abandoned_running_jobs(api_env):
+    job_id = "99999999-9999-9999-9999-999999999999"
+    output_dir = api_env["job_output"] / job_id
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "annotated.mp4").write_bytes(b"partial")
+    (output_dir / "events.csv").write_text("e", encoding="utf-8")
+
     with connect() as connection:
         insert_job(
             connection,
-            job_id="99999999-9999-9999-9999-999999999999",
+            job_id=job_id,
             video_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-            output_dir="runs/jobs/abandoned",
+            output_dir=str(output_dir),
         )
         claim_next_job(connection, started_at="2026-01-01T00:00:00+00:00")
         count = fail_abandoned_running_jobs(
             connection,
             error="worker interrupted before completion",
             finished_at="2026-01-01T00:05:00+00:00",
+            job_output_root=api_env["job_output"],
         )
-        job = get_job(connection, "99999999-9999-9999-9999-999999999999")
+        job = get_job(connection, job_id)
 
     assert count == 1
     assert job["status"] == "failed"
     assert job["error"] == "worker interrupted before completion"
+    assert "annotated.mp4" in job["artifacts"]
+    assert "events.csv" in job["artifacts"]
+    assert job["status"] != "completed"
 
 
-def test_worker_lock_rejects_a_second_live_worker(api_env, monkeypatch):
-    settings.WORKER_LOCK_PATH.write_text("1", encoding="utf-8")
-    monkeypatch.setattr(worker_module, "_pid_is_alive", lambda pid: pid == 1)
-    with pytest.raises(RuntimeError, match="another worker"):
-        worker_module.acquire_worker_lock()
+def test_worker_lock_rejects_a_second_live_worker(api_env):
+    worker_module.acquire_worker_lock()
+    try:
+        # Simulate a second process by clearing the in-process held flag while
+        # keeping the flock open on the first fd.
+        held_fd = worker_module._lock_fd
+        worker_module._lock_held = False
+        worker_module._lock_fd = None
+        with pytest.raises(RuntimeError, match="another worker"):
+            worker_module.acquire_worker_lock()
+        worker_module._lock_fd = held_fd
+        worker_module._lock_held = True
+    finally:
+        worker_module.release_worker_lock()
 
 
 def test_health_still_works_with_job_routes(api_env):

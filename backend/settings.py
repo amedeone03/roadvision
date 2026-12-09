@@ -31,3 +31,6 @@ WORKER_DEVICE = os.environ.get("ROADVISION_WORKER_DEVICE", "").strip()
 FFMPEG_BIN = os.environ.get("ROADVISION_FFMPEG_BIN", "ffmpeg")
 FFPROBE_BIN = os.environ.get("ROADVISION_FFPROBE_BIN", "ffprobe")
 PACKAGING_TIMEOUT_SECONDS = int(os.environ.get("ROADVISION_PACKAGING_TIMEOUT_SECONDS", "600"))
+
+# Manual storage retention (days). Cleanup is dry-run by default; see backend.cleanup.
+RETENTION_DAYS = int(os.environ.get("ROADVISION_RETENTION_DAYS", "14"))

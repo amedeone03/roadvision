@@ -171,7 +171,29 @@ Use `--force` to rebuild an existing `playback.mp4`. The command validates the j
 
 Job states: `queued` → `running` → `completed` or `failed`.
 
-If the worker process crashes while a job is `running`, the next worker startup marks that job `failed` with `worker interrupted before completion`. Jobs that were only `queued` remain queued and survive API restarts. Run a single worker per database; a second worker refuses to start while the lock file `data/api/worker.lock` points at a live process.
+### Worker recovery and timeouts
+
+- A single worker holds an exclusive `flock` on `data/api/worker.lock`. A second worker refuses to start while that lock is held. Stale PID text alone cannot block startup (PID reuse is not treated as a live worker).
+- On startup, after acquiring the lock, any jobs left in `running` are marked `failed` with `worker interrupted before completion`. Partial analysis files on disk may be recorded in the job row; they are never treated as a successful completion. Queued jobs are left alone and survive API restarts.
+- There is no automatic retry of expensive inference.
+- Each RoadVision CLI invocation runs in its own process group with `ROADVISION_WORKER_JOB_TIMEOUT_SECONDS` (default 3600). On timeout the worker sends SIGTERM then SIGKILL to the group so child processes do not keep running.
+- H.264 packaging uses `ROADVISION_PACKAGING_TIMEOUT_SECONDS` (default 600). Packaging failure keeps the four analysis artifacts, removes incomplete `playback.mp4` files, and marks the job `failed`.
+
+### Storage cleanup (manual)
+
+Old completed/failed job outputs and unreferenced uploads can be removed with an explicit CLI. **Dry-run is the default. Deletion with `--apply` is irreversible.**
+
+```bash
+# Preview what would be removed (default retention: 14 days)
+python -m backend.cleanup
+
+# Delete after review
+python -m backend.cleanup --apply --retention-days 14
+```
+
+Cleanup only touches UUID directories under the configured upload and job-output roots. It never deletes `queued`/`running` jobs or their input videos, never follows symlinks out of those roots, and never touches evaluation datasets or model weights. There is no automatic scheduled deletion yet.
+
+Jobs completed before browser packaging was required may still be `completed` without `playback.mp4` (legacy). New jobs require packaging to complete. Use `python -m backend.package_playback <JOB_ID>` for older jobs.
 
 Optional environment overrides:
 
@@ -187,6 +209,7 @@ Optional environment overrides:
 | `ROADVISION_FFMPEG_BIN` | `ffmpeg` | FFmpeg executable for H.264 packaging |
 | `ROADVISION_FFPROBE_BIN` | `ffprobe` | ffprobe executable for playback validation |
 | `ROADVISION_PACKAGING_TIMEOUT_SECONDS` | `600` | Max seconds for packaging or probing |
+| `ROADVISION_RETENTION_DAYS` | `14` | Default age threshold for `backend.cleanup` |
 
 Example:
 
@@ -223,6 +246,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 - There is no validated metric time-to-collision and no collision-warning function.
 - The v1.0 manual review uses one recording and a small, partly prediction-informed annotation set.
 - The 39-frame proxy metrics use model-assisted reference labels. They are not a verified benchmark.
+- The local web stack is single-worker and single-host. There is no authentication, no automatic storage GC, and no multi-worker queue. Browser playback requires FFmpeg packaging; legacy completed jobs may need `package_playback`.
 
 ## Roadmap
 
@@ -233,7 +257,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | In progress — Milestone 5.1 browser playback packaging |
+| Phase 3, web application | In progress — Milestone 6 end-to-end reliability |
 
 Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 

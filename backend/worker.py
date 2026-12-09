@@ -5,18 +5,23 @@ Start with:
     python -m backend.worker
 
 Only one worker should run against a given job database. On startup the worker
-takes a PID lock. If a previous worker died while a job was marked running,
-those jobs are marked failed before polling resumes.
+takes an exclusive flock on the lock file (PID text is informational). If a
+previous worker died while a job was marked running, those jobs are marked
+failed before polling resumes — only after the lock is held, so an active
+worker cannot have its jobs failed by a second process.
 
 Browser playback packaging is required for new jobs: after RoadVision writes
 the four analysis artifacts, the worker must produce playback.mp4 (H.264) before
 marking the job completed. Packaging failures preserve the original artifacts,
 delete incomplete playback files, and mark the job failed.
+
+There is no automatic retry of expensive inference; failed jobs stay failed.
 """
 
 from __future__ import annotations
 
 import atexit
+import fcntl
 import os
 import signal
 import subprocess
@@ -35,10 +40,14 @@ from backend.db import (
     mark_completed,
     mark_failed,
 )
+from backend.logging_config import configure_logging, get_logger
 from backend.uploads import STORED_FILENAME
 from backend.video_packaging import PackagingError, package_for_browser
 
+logger = get_logger("roadvision.worker")
+
 _lock_held = False
+_lock_fd: int | None = None
 
 
 def _pid_is_alive(pid: int) -> bool:
@@ -54,39 +63,77 @@ def _pid_is_alive(pid: int) -> bool:
 
 
 def acquire_worker_lock(lock_path: Path | None = None) -> None:
-    """Refuse to start when another live worker already holds the lock."""
+    """Refuse to start when another worker already holds an exclusive flock.
 
-    global _lock_held
+    Using flock avoids false positives from PID reuse: a dead worker's PID may
+    later belong to an unrelated process, but that process does not hold the
+    lock. The PID written into the file is for operators only.
+    """
+
+    global _lock_held, _lock_fd
     path = Path(lock_path) if lock_path is not None else settings.WORKER_LOCK_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    if path.is_file():
-        raw = path.read_text(encoding="utf-8").strip()
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as exc:
+        existing = ""
         try:
-            existing_pid = int(raw)
-        except ValueError:
-            existing_pid = -1
-        if _pid_is_alive(existing_pid) and existing_pid != os.getpid():
-            raise RuntimeError(
-                f"another worker is already running (pid {existing_pid}); "
-                "stop it before starting a second worker"
-            )
-        path.unlink(missing_ok=True)
+            existing = os.read(fd, 64).decode("utf-8", errors="replace").strip()
+        except OSError:
+            existing = ""
+        os.close(fd)
+        detail = f"pid {existing}" if existing.isdigit() else "unknown holder"
+        raise RuntimeError(
+            f"another worker is already running ({detail}); "
+            "stop it before starting a second worker"
+        ) from exc
 
-    path.write_text(str(os.getpid()), encoding="utf-8")
+    os.ftruncate(fd, 0)
+    os.lseek(fd, 0, os.SEEK_SET)
+    os.write(fd, f"{os.getpid()}\n".encode("utf-8"))
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+
+    _lock_fd = fd
     _lock_held = True
 
 
 def release_worker_lock(lock_path: Path | None = None) -> None:
-    global _lock_held
+    global _lock_held, _lock_fd
     path = Path(lock_path) if lock_path is not None else settings.WORKER_LOCK_PATH
     if not _lock_held:
         return
-    if path.is_file():
-        raw = path.read_text(encoding="utf-8").strip()
-        if raw == str(os.getpid()):
-            path.unlink(missing_ok=True)
+
+    fd = _lock_fd
+    _lock_fd = None
     _lock_held = False
+    if fd is None:
+        return
+
+    try:
+        os.lseek(fd, 0, os.SEEK_SET)
+        raw = os.read(fd, 64).decode("utf-8", errors="replace").strip()
+        if raw == str(os.getpid()):
+            os.ftruncate(fd, 0)
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+    except OSError:
+        pass
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        try:
+            os.close(fd)
+        except OSError:
+            pass
 
 
 def sanitize_error(message: str, *, limit: int = 500) -> str:
@@ -116,27 +163,71 @@ def list_present_artifacts(output_dir: Path) -> list[str]:
     return [name for name in REQUIRED_ARTIFACTS if (output_dir / name).is_file()]
 
 
+def _signal_process_group(process: subprocess.Popen, sig: signal.Signals) -> None:
+    if process.poll() is not None:
+        return
+    try:
+        os.killpg(process.pid, sig)
+    except ProcessLookupError:
+        return
+    except OSError:
+        try:
+            process.send_signal(sig)
+        except OSError:
+            return
+
+
+def terminate_process_tree(process: subprocess.Popen, *, grace_seconds: float = 5.0) -> None:
+    """Stop a RoadVision subprocess and its process group after timeout/shutdown."""
+
+    if process.poll() is not None:
+        return
+
+    _signal_process_group(process, signal.SIGTERM)
+    try:
+        process.wait(timeout=grace_seconds)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+
+    _signal_process_group(process, signal.SIGKILL)
+    try:
+        process.wait(timeout=grace_seconds)
+    except subprocess.TimeoutExpired:
+        logger.warning("subprocess pid %s did not exit after SIGKILL", process.pid)
+
+
 def run_roadvision(input_path: Path, output_dir: Path) -> None:
     """Run the RoadVision CLI. Raises RuntimeError on failure or timeout."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     command = build_roadvision_command(input_path, output_dir)
     try:
-        completed = subprocess.run(
+        process = subprocess.Popen(
             command,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=settings.WORKER_JOB_TIMEOUT_SECONDS,
-            check=False,
+            start_new_session=True,
         )
+    except OSError as exc:
+        raise RuntimeError(f"could not start roadvision: {exc}") from exc
+
+    try:
+        stdout, stderr = process.communicate(timeout=settings.WORKER_JOB_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as exc:
+        terminate_process_tree(process)
+        try:
+            process.communicate(timeout=5)
+        except (subprocess.TimeoutExpired, ValueError):
+            pass
         raise RuntimeError(
             f"processing timed out after {settings.WORKER_JOB_TIMEOUT_SECONDS} seconds"
         ) from exc
 
-    if completed.returncode != 0:
-        detail = completed.stderr.strip() or completed.stdout.strip() or f"exit code {completed.returncode}"
-        raise RuntimeError(f"roadvision exited with code {completed.returncode}: {detail}")
+    if process.returncode != 0:
+        detail = (stderr or "").strip() or (stdout or "").strip() or f"exit code {process.returncode}"
+        raise RuntimeError(f"roadvision exited with code {process.returncode}: {detail}")
 
     present = list_present_artifacts(output_dir)
     missing = [name for name in REQUIRED_ARTIFACTS if name not in present]
@@ -150,18 +241,27 @@ def process_claimed_job(connection, job: dict) -> dict:
     input_path = settings.UPLOAD_ROOT / video_id / STORED_FILENAME
     output_dir = settings.JOB_OUTPUT_ROOT / job_id
 
+    logger.info("processing started job_id=%s video_id=%s", job_id, video_id)
+
     if not input_path.is_file():
+        logger.error("processing failed job_id=%s reason=missing_upload", job_id)
         return mark_failed(connection, job_id, error=sanitize_error("uploaded video is missing"))
 
     try:
         run_roadvision(input_path, output_dir)
     except Exception as exc:
+        logger.error("processing failed job_id=%s reason=%s", job_id, sanitize_error(str(exc)))
         return mark_failed(connection, job_id, error=sanitize_error(str(exc)))
 
     analysis_artifacts = list_present_artifacts(output_dir)
     try:
         package_for_browser(output_dir)
     except PackagingError as exc:
+        logger.error(
+            "packaging failed job_id=%s reason=%s",
+            job_id,
+            sanitize_error(str(exc)),
+        )
         return mark_failed(
             connection,
             job_id,
@@ -169,6 +269,11 @@ def process_claimed_job(connection, job: dict) -> dict:
             artifacts=analysis_artifacts,
         )
     except Exception as exc:
+        logger.error(
+            "packaging failed job_id=%s reason=%s",
+            job_id,
+            sanitize_error(str(exc)),
+        )
         return mark_failed(
             connection,
             job_id,
@@ -176,25 +281,39 @@ def process_claimed_job(connection, job: dict) -> dict:
             artifacts=analysis_artifacts,
         )
 
-    return mark_completed(connection, job_id, artifacts=list(COMPLETED_ARTIFACTS))
+    completed = mark_completed(connection, job_id, artifacts=list(COMPLETED_ARTIFACTS))
+    logger.info("processing completed job_id=%s artifacts=%s", job_id, ",".join(COMPLETED_ARTIFACTS))
+    return completed
 
 
 def recover_after_crash(connection) -> int:
-    return fail_abandoned_running_jobs(connection)
+    """Fail leftover running jobs after this process holds the worker lock."""
+
+    count = fail_abandoned_running_jobs(
+        connection,
+        error="worker interrupted before completion",
+        job_output_root=settings.JOB_OUTPUT_ROOT,
+    )
+    if count:
+        logger.warning("recovery marked %s abandoned running job(s) as failed", count)
+    return count
 
 
 def poll_once(connection) -> dict | None:
     job = claim_next_job(connection)
     if job is None:
         return None
+    logger.info("job claimed job_id=%s video_id=%s", job["job_id"], job["video_id"])
     return process_claimed_job(connection, job)
 
 
 def run_forever() -> None:
+    configure_logging()
     acquire_worker_lock()
     atexit.register(release_worker_lock)
 
     def _handle_signal(signum, _frame):
+        logger.info("worker shutting down signal=%s", signum)
         release_worker_lock()
         raise SystemExit(0)
 
@@ -203,11 +322,8 @@ def run_forever() -> None:
 
     with connect() as connection:
         init_db(connection)
-        recovered = recover_after_crash(connection)
-        if recovered:
-            print(f"marked {recovered} abandoned running job(s) as failed", flush=True)
-
-        print("RoadVision worker ready", flush=True)
+        recover_after_crash(connection)
+        logger.info("RoadVision worker ready")
         while True:
             result = poll_once(connection)
             if result is None:
@@ -218,6 +334,8 @@ def main() -> None:
     try:
         run_forever()
     except RuntimeError as exc:
+        configure_logging()
+        logger.error("worker failed to start: %s", exc)
         print(f"error: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
 

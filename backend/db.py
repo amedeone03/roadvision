@@ -196,17 +196,41 @@ def fail_abandoned_running_jobs(
     *,
     error: str = "worker interrupted before completion",
     finished_at: str | None = None,
+    job_output_root: Path | None = None,
 ) -> int:
-    """Mark leftover running jobs as failed. Call only after confirming no live worker holds them."""
+    """Mark leftover running jobs as failed.
+
+    Call only after this process holds the exclusive worker lock so an active
+    worker cannot have its in-flight jobs failed by accident.
+    When job_output_root is provided, artifact names still present on disk are
+    recorded (partial outputs are never treated as successful completion).
+    """
 
     finished = finished_at or utc_now()
-    cursor = connection.execute(
-        """
-        UPDATE jobs
-        SET status = 'failed', finished_at = ?, error = ?, artifacts = '[]'
-        WHERE status = 'running'
-        """,
-        (finished, error),
-    )
+    rows = connection.execute(
+        "SELECT job_id FROM jobs WHERE status = 'running'"
+    ).fetchall()
+    if not rows:
+        return 0
+
+    root = Path(job_output_root) if job_output_root is not None else None
+    for row in rows:
+        job_id = row["job_id"]
+        artifacts: list[str] = []
+        if root is not None:
+            output_dir = root / job_id
+            artifacts = [
+                name
+                for name in REQUIRED_ARTIFACTS
+                if (output_dir / name).is_file() and (output_dir / name).stat().st_size > 0
+            ]
+        connection.execute(
+            """
+            UPDATE jobs
+            SET status = 'failed', finished_at = ?, error = ?, artifacts = ?
+            WHERE job_id = ? AND status = 'running'
+            """,
+            (finished, error, json.dumps(artifacts), job_id),
+        )
     connection.commit()
-    return int(cursor.rowcount)
+    return len(rows)

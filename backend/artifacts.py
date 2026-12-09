@@ -40,7 +40,7 @@ def resolve_artifact_path(job: dict, artifact_name: str) -> Path:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="unsupported artifact name") from exc
 
-    if not candidate.is_file():
+    if not candidate.is_file() or candidate.stat().st_size <= 0:
         raise HTTPException(status_code=404, detail="artifact file is missing")
     return candidate
 
@@ -65,10 +65,12 @@ def artifact_response(job_id: str, artifact_name: str, *, download: bool = False
 
 
 def playback_available(job: dict) -> bool:
-    artifacts = job.get("artifacts") or []
-    if PLAYBACK_ARTIFACT in artifacts:
-        return (job_output_dir(job["job_id"]) / PLAYBACK_ARTIFACT).is_file()
-    return (job_output_dir(job["job_id"]) / PLAYBACK_ARTIFACT).is_file()
+    """True only when a nonempty playback.mp4 exists for a completed job."""
+
+    if job.get("status") != "completed":
+        return False
+    path = job_output_dir(job["job_id"]) / PLAYBACK_ARTIFACT
+    return path.is_file() and path.stat().st_size > 0
 
 
 def _as_int(value) -> int | None:
