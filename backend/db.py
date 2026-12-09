@@ -1,0 +1,186 @@
+"""SQLite helpers for persistent processing jobs."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+from backend import settings
+
+STATUSES = ("queued", "running", "completed", "failed")
+REQUIRED_ARTIFACTS = (
+    "annotated.mp4",
+    "observations.csv",
+    "events.csv",
+    "metadata.json",
+)
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def connect(db_path: Path | None = None) -> sqlite3.Connection:
+    path = Path(db_path) if db_path is not None else settings.JOB_DB_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path, timeout=30)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def init_db(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS jobs (
+            job_id TEXT PRIMARY KEY,
+            video_id TEXT NOT NULL,
+            status TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            started_at TEXT,
+            finished_at TEXT,
+            error TEXT,
+            output_dir TEXT NOT NULL,
+            artifacts TEXT NOT NULL DEFAULT '[]'
+        )
+        """
+    )
+    connection.commit()
+
+
+def row_to_job(row: sqlite3.Row | None) -> dict | None:
+    if row is None:
+        return None
+    job = dict(row)
+    job["artifacts"] = json.loads(job.get("artifacts") or "[]")
+    return job
+
+
+def insert_job(
+    connection: sqlite3.Connection,
+    *,
+    job_id: str,
+    video_id: str,
+    output_dir: str,
+    created_at: str | None = None,
+) -> dict:
+    created = created_at or utc_now()
+    connection.execute(
+        """
+        INSERT INTO jobs (
+            job_id, video_id, status, created_at, started_at, finished_at,
+            error, output_dir, artifacts
+        )
+        VALUES (?, ?, 'queued', ?, NULL, NULL, NULL, ?, '[]')
+        """,
+        (job_id, video_id, created, output_dir),
+    )
+    connection.commit()
+    return get_job(connection, job_id)
+
+
+def get_job(connection: sqlite3.Connection, job_id: str) -> dict | None:
+    row = connection.execute(
+        "SELECT * FROM jobs WHERE job_id = ?",
+        (job_id,),
+    ).fetchone()
+    return row_to_job(row)
+
+
+def claim_next_job(connection: sqlite3.Connection, *, started_at: str | None = None) -> dict | None:
+    """Atomically move one queued job to running. Safe across concurrent workers."""
+
+    started = started_at or utc_now()
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            """
+            SELECT job_id FROM jobs
+            WHERE status = 'queued'
+            ORDER BY created_at ASC
+            LIMIT 1
+            """
+        ).fetchone()
+        if row is None:
+            connection.commit()
+            return None
+        job_id = row["job_id"]
+        cursor = connection.execute(
+            """
+            UPDATE jobs
+            SET status = 'running', started_at = ?, error = NULL
+            WHERE job_id = ? AND status = 'queued'
+            """,
+            (started, job_id),
+        )
+        if cursor.rowcount != 1:
+            connection.commit()
+            return None
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    return get_job(connection, job_id)
+
+
+def mark_completed(
+    connection: sqlite3.Connection,
+    job_id: str,
+    *,
+    artifacts: list[str],
+    finished_at: str | None = None,
+) -> dict | None:
+    finished = finished_at or utc_now()
+    connection.execute(
+        """
+        UPDATE jobs
+        SET status = 'completed', finished_at = ?, error = NULL, artifacts = ?
+        WHERE job_id = ?
+        """,
+        (finished, json.dumps(list(artifacts)), job_id),
+    )
+    connection.commit()
+    return get_job(connection, job_id)
+
+
+def mark_failed(
+    connection: sqlite3.Connection,
+    job_id: str,
+    *,
+    error: str,
+    finished_at: str | None = None,
+) -> dict | None:
+    finished = finished_at or utc_now()
+    connection.execute(
+        """
+        UPDATE jobs
+        SET status = 'failed', finished_at = ?, error = ?, artifacts = '[]'
+        WHERE job_id = ?
+        """,
+        (finished, error, job_id),
+    )
+    connection.commit()
+    return get_job(connection, job_id)
+
+
+def fail_abandoned_running_jobs(
+    connection: sqlite3.Connection,
+    *,
+    error: str = "worker interrupted before completion",
+    finished_at: str | None = None,
+) -> int:
+    """Mark leftover running jobs as failed. Call only after confirming no live worker holds them."""
+
+    finished = finished_at or utc_now()
+    cursor = connection.execute(
+        """
+        UPDATE jobs
+        SET status = 'failed', finished_at = ?, error = ?, artifacts = '[]'
+        WHERE status = 'running'
+        """,
+        (finished, error),
+    )
+    connection.commit()
+    return int(cursor.rowcount)

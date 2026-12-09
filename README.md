@@ -82,15 +82,21 @@ The proxy numbers are **not** independently validated accuracy. No held-out benc
 
 ## Local API
 
-The FastAPI backend is a thin HTTP layer around RoadVision. It does not run inference yet.
+The FastAPI backend is a thin HTTP layer around RoadVision. Upload and job creation run in the API process. Inference runs in a separate worker that launches the existing CLI.
 
 ```bash
+# Terminal 1 — API
 python -m uvicorn backend.main:app --reload
+
+# Terminal 2 — worker (one process only)
+python -m backend.worker
 ```
 
 - Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
 - Interactive docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - Upload: `POST /api/videos` (multipart form field `file`, MP4 only)
+- Create job: `POST /api/jobs` with JSON `{"video_id": "<uuid>"}`
+- Job status: `GET /api/jobs/{job_id}`
 
 ### Upload a video
 
@@ -100,17 +106,41 @@ python -m uvicorn backend.main:app --reload
 
 A successful upload returns HTTP 201 with `video_id`, the original `filename`, `size_bytes`, and `status: uploaded`. Files are stored under `data/uploads/<video_id>/video.mp4`. That directory is gitignored. The client filename is never used as a filesystem path.
 
+### Process an uploaded video
+
+1. Keep the API running and start `python -m backend.worker` in a second terminal.
+2. In `/docs`, call `POST /api/jobs` with the `video_id` from the upload response.
+3. Poll `GET /api/jobs/{job_id}` until `status` is `completed` or `failed`.
+
+A new job returns HTTP 202 with `status: queued`. The worker claims it, runs:
+
+```bash
+python -m roadvision run --input data/uploads/<video_id>/video.mp4 --output runs/jobs/<job_id>
+```
+
+and writes `annotated.mp4`, `observations.csv`, `events.csv`, and `metadata.json` under `runs/jobs/<job_id>/`. Job metadata lives in the gitignored SQLite file `data/api/jobs.sqlite`. API responses list artifact names only; they never include absolute server paths. Artifact download endpoints are not implemented yet.
+
+Job states: `queued` → `running` → `completed` or `failed`.
+
+If the worker process crashes while a job is `running`, the next worker startup marks that job `failed` with `worker interrupted before completion`. Jobs that were only `queued` remain queued and survive API restarts. Run a single worker per database; a second worker refuses to start while the lock file `data/api/worker.lock` points at a live process.
+
 Optional environment overrides:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `ROADVISION_UPLOAD_DIR` | `data/uploads` | Root directory for uploaded videos |
 | `ROADVISION_MAX_UPLOAD_BYTES` | `104857600` (100 MB) | Maximum accepted upload size |
+| `ROADVISION_API_DATA_DIR` | `data/api` | SQLite database and worker lock directory |
+| `ROADVISION_JOB_OUTPUT_DIR` | `runs/jobs` | Processing output root |
+| `ROADVISION_WORKER_POLL_SECONDS` | `2` | Idle poll interval |
+| `ROADVISION_WORKER_JOB_TIMEOUT_SECONDS` | `3600` | Per-job subprocess timeout |
+| `ROADVISION_WORKER_DEVICE` | _(empty)_ | Optional `--device` for the CLI (`cpu`, `mps`, or `cuda`) |
 
 Example:
 
 ```bash
 ROADVISION_MAX_UPLOAD_BYTES=52428800 python -m uvicorn backend.main:app --reload
+ROADVISION_WORKER_DEVICE=cpu python -m backend.worker
 ```
 
 ## Testing
@@ -146,7 +176,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | In progress — Milestone 2 video upload API |
+| Phase 3, web application | In progress — Milestone 3 processing jobs |
 
 Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 

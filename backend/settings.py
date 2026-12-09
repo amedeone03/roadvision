@@ -11,3 +11,18 @@ MAX_UPLOAD_BYTES = int(os.environ.get("ROADVISION_MAX_UPLOAD_BYTES", str(100 * 1
 
 # Read the request body in chunks so large files are not held in memory.
 UPLOAD_CHUNK_SIZE = 1024 * 1024
+
+# SQLite job database and the single-worker lock file.
+API_DATA_DIR = Path(os.environ.get("ROADVISION_API_DATA_DIR", "data/api"))
+JOB_DB_PATH = API_DATA_DIR / "jobs.sqlite"
+WORKER_LOCK_PATH = API_DATA_DIR / "worker.lock"
+
+# Processing outputs are stored under <JOB_OUTPUT_ROOT>/<job_id>/.
+JOB_OUTPUT_ROOT = Path(os.environ.get("ROADVISION_JOB_OUTPUT_DIR", "runs/jobs"))
+
+# Worker loop and subprocess limits.
+WORKER_POLL_SECONDS = float(os.environ.get("ROADVISION_WORKER_POLL_SECONDS", "2"))
+WORKER_JOB_TIMEOUT_SECONDS = int(os.environ.get("ROADVISION_WORKER_JOB_TIMEOUT_SECONDS", "3600"))
+
+# Optional CLI device override for the worker (cpu, mps, or cuda). Empty keeps RoadVision defaults.
+WORKER_DEVICE = os.environ.get("ROADVISION_WORKER_DEVICE", "").strip()

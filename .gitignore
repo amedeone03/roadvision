@@ -11,6 +11,9 @@ data/videos/*
 # Local API uploads (organized by UUID). Never commit user media.
 data/uploads/
 
+# Local API SQLite job database and worker lock.
+data/api/
+
 runs/
 *.pt
 *.onnx
