@@ -1,0 +1,37 @@
+# Azure / remote-VM overlay for the existing RoadVision Compose stack.
+# Does not replace docker-compose.yml. Use only on the Linux VM:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.azure.yml up -d --build
+#
+# Keeps the UI bound to 127.0.0.1 so the API/worker stay off the public internet.
+# Expose the UI via SSH tunnel (safe default) or a host reverse proxy with HTTPS
+# (see docs/DEPLOYMENT_AZURE.md). Do not publish port 80/443 from this file.
+
+name: roadvision
+
+services:
+  api:
+    # Soft CPU/memory caps so the worker keeps headroom on a 4 GiB VM.
+    mem_limit: 768m
+    cpus: 0.50
+    environment:
+      # One analysis job at a time on small VMs (ignore a higher local .env value).
+      ROADVISION_MAX_ACTIVE_JOBS: "1"
+      ROADVISION_ENABLE_DOCS: "false"
+      # HTTPS / tunnel origins and SECURE_COOKIES still come from env_file (.env).
+
+  worker:
+    # YOLO + FFmpeg need the majority of RAM; leave room for OS + api + nginx.
+    mem_limit: 2500m
+    cpus: 1.50
+    environment:
+      ROADVISION_WORKER_DEVICE: cpu
+      # Worker flock already serializes processing; keep a single replica.
+    # One container instance only — do not scale the worker service.
+
+  frontend:
+    mem_limit: 128m
+    cpus: 0.25
+    # Still localhost-only. Public exposure belongs to SSH tunnel or Caddy on the host.
+    ports:
+      - "127.0.0.1:${ROADVISION_PORT:-8080}:80"

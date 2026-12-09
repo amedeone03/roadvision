@@ -10,8 +10,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_PATH = ROOT / "docker-compose.yml"
+AZURE_COMPOSE_PATH = ROOT / "docker-compose.azure.yml"
 NGINX_PATH = ROOT / "docker" / "nginx.conf"
 ENV_EXAMPLE = ROOT / ".env.example"
+ENV_AZURE_EXAMPLE = ROOT / ".env.azure.example"
 
 
 @pytest.fixture(scope="module")
@@ -109,6 +111,28 @@ def test_compose_loads_auth_secrets_via_env_file(compose):
     joined = "\n".join(f"{k}: {v}" for k, v in env.items())
     assert "ROADVISION_ADMIN_PASSWORD_HASH: ${ROADVISION_ADMIN_PASSWORD_HASH" not in joined
     assert "ROADVISION_SESSION_SECRET: ${ROADVISION_SESSION_SECRET" not in joined
+
+
+def test_azure_compose_overlay_keeps_localhost_and_limits():
+    assert AZURE_COMPOSE_PATH.is_file()
+    data = yaml.safe_load(AZURE_COMPOSE_PATH.read_text(encoding="utf-8"))
+    services = data["services"]
+    assert set(services) >= {"api", "worker", "frontend"}
+    # Must not publish the UI on all interfaces.
+    ports = services["frontend"]["ports"]
+    assert any(str(p).startswith("127.0.0.1:") for p in ports)
+    for name in ("api", "worker", "frontend"):
+        assert "mem_limit" in services[name]
+    worker_env = services["worker"].get("environment") or {}
+    assert worker_env.get("ROADVISION_WORKER_DEVICE") == "cpu"
+    api_env = services["api"].get("environment") or {}
+    assert "ROADVISION_MAX_ACTIVE_JOBS" in api_env
+    text = AZURE_COMPOSE_PATH.read_text(encoding="utf-8")
+    assert "0.0.0.0:" not in text
+    assert ENV_AZURE_EXAMPLE.is_file()
+    azure_env = ENV_AZURE_EXAMPLE.read_text(encoding="utf-8")
+    assert "ROADVISION_ADMIN_PASSWORD_HASH" in azure_env
+    assert "Do NOT escape dollars as $$" in azure_env
 
 
 def test_compose_interpolation_must_not_eat_argon2_prefix():

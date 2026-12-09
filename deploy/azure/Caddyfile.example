@@ -1,0 +1,17 @@
+# Optional host reverse proxy for public HTTPS.
+# Install Caddy on the Ubuntu VM, then point DNS A/AAAA to the VM public IP.
+# Keep RoadVision Compose bound to 127.0.0.1:8080.
+#
+#   sudo apt install -y caddy
+#   sudo cp Caddyfile.example /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#
+# Only enable this AFTER you have a real hostname and have set:
+#   ROADVISION_SECURE_COOKIES=true
+#   ROADVISION_TRUSTED_ORIGINS=https://YOUR_HOSTNAME
+# Do not expose HTTP-only authenticated traffic to the public internet.
+
+roadvision.example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}

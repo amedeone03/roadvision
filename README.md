@@ -120,7 +120,7 @@ docker compose down -v       # irreversible volume wipe
 
 Linux containers use `ROADVISION_WORKER_DEVICE=cpu`. Native macOS outside Docker may still use `mps`. The Docker images install CPU-only PyTorch wheels (no CUDA). This milestone was exercised on **Docker Desktop linux/aarch64** (Apple Silicon). **linux/amd64 is not claimed as tested** unless you rebuild and verify on amd64 hardware (or explicit `--platform linux/amd64` emulation).
 
-Do not publish this unauthenticated stack to the public internet. Milestone 8 adds authentication.
+Do not publish an HTTP-only authenticated stack to the public internet. Milestone 8 adds authentication. For a cost-aware Azure VM deployment (SSH tunnel first, optional Caddy HTTPS), see [Azure deployment](docs/DEPLOYMENT_AZURE.md).
 
 ### Three-terminal workflow (without Docker)
 
@@ -313,7 +313,7 @@ python -m backend.check_auth_config
 
 **Retention.** Uploads and outputs live in managed UUID directories / Docker volumes until you run `python -m backend.cleanup` (dry-run by default). Cleanup cannot leave those roots or follow symlinks out.
 
-**Known limitations.** No account recovery UI; single shared admin; CSRF allow-list must include every UI origin you use; login rate limits are per hashed client address in SQLite (fine for one host, not a global CDN); no public TLS provisioning in this milestone; do **not** publish this stack to the open internet yet.
+**Known limitations.** No account recovery UI; single shared admin; CSRF allow-list must include every UI origin you use; login rate limits are per hashed client address in SQLite (fine for one host, not a global CDN). Public HTTPS needs a hostname (see [Azure deployment](docs/DEPLOYMENT_AZURE.md)); prefer SSH tunnel until TLS is configured. Do **not** expose HTTP-only auth to the open internet.
 
 ## Testing
 
@@ -343,7 +343,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 - There is no validated metric time-to-collision and no collision-warning function.
 - The v1.0 manual review uses one recording and a small, partly prediction-informed annotation set.
 - The 39-frame proxy metrics use model-assisted reference labels. They are not a verified benchmark.
-- The local web stack is single-worker and single-host. There is no authentication, no automatic storage GC, and no multi-worker queue. Browser playback requires FFmpeg packaging; legacy completed jobs may need `package_playback`.
+- The local web stack is single-worker and single-host. Authentication is single-admin only; there is no automatic storage GC and no multi-worker queue. Browser playback requires FFmpeg packaging; legacy completed jobs may need `package_playback`.
 
 ## Roadmap
 
@@ -354,9 +354,9 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | In progress — Milestone 8 security / private single-user demo |
+| Phase 3, web application | In progress — Milestone 9 Azure deployment prep (resources not provisioned until approved) |
 
-Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
+Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md). Azure steps: [Azure deployment](docs/DEPLOYMENT_AZURE.md).
 
 ## Repository
 
@@ -370,7 +370,8 @@ Phase 3 is a local interface around `python -m roadvision run`. It will not chan
 | `scripts/` | Reproducible experiments |
 | `scripts/legacy/` | Superseded experiments, kept for reference |
 | `tests/` | Automated validation |
-| `docs/` | Technical notes and the development history |
+| `docs/` | Technical notes, development history, and [Azure deployment](docs/DEPLOYMENT_AZURE.md) |
+| `deploy/azure/` | Gated Azure VM scripts (no resources created until you approve) |
 | `evaluation/` | Annotation protocol, frozen dataset manifests, metrics, and the 39-frame subset |
 | `data/`, `runs/` | Local video, frames, weights, and generated outputs. Not part of Git |
 

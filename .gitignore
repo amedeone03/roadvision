@@ -38,6 +38,7 @@ data/evaluation/pilot/
 .env
 .env.*
 !.env.example
+!.env.azure.example
 *.env
 credentials.json
 admin.env
