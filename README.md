@@ -84,9 +84,46 @@ The proxy numbers are **not** independently validated accuracy. No held-out benc
 
 The FastAPI backend accepts uploads and creates jobs. A separate worker runs the existing RoadVision CLI. The React frontend uploads a video, starts analysis, polls job status, and shows a results dashboard for completed jobs.
 
-Requires **Node.js 20+** (Node 22 is fine) for the frontend.
+### Docker Compose (recommended local stack)
 
-### Three-terminal workflow
+Prerequisites: Docker Desktop (or another Docker Engine) with Compose v2.
+
+```bash
+cp .env.example .env   # optional; defaults are safe for localhost
+docker compose up --build
+```
+
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080) (port from `ROADVISION_PORT`, default `8080`). If that port is already in use on your machine, set `ROADVISION_PORT` in `.env` (for example `18080`) and reopen the matching URL.
+
+| Service | Role |
+|---|---|
+| `frontend` | Nginx serves the production React build and reverse-proxies `/api/` and `/health` to the API. Publishes **only** on `127.0.0.1`. |
+| `api` | FastAPI/Uvicorn for uploads, jobs, summaries, and artifacts. Does **not** load YOLO. Internal network only. |
+| `worker` | Runs `python -m backend.worker` with **CPU** PyTorch, Ultralytics/ByteTrack, OpenCV headless, and FFmpeg. Shares storage with the API. |
+
+Persistent named volumes: `uploads_data`, `api_data`, `jobs_data`, `models_data` (YOLO weights download into `/models` on first worker start). Data survives `docker compose down`. `docker compose down -v` **deletes** those volumes.
+
+```bash
+docker compose ps
+docker compose logs -f worker
+docker compose logs -f api
+docker inspect --format='{{.State.Health.Status}}' "$(docker compose ps -q api)"
+
+# Manual cleanup against container storage (dry-run first):
+docker compose exec api python -m backend.cleanup
+docker compose exec api python -m backend.cleanup --apply
+
+docker compose down          # keep volumes
+docker compose down -v       # irreversible volume wipe
+```
+
+Linux containers use `ROADVISION_WORKER_DEVICE=cpu`. Native macOS outside Docker may still use `mps`. The Docker images install CPU-only PyTorch wheels (no CUDA). This milestone was exercised on **Docker Desktop linux/aarch64** (Apple Silicon). **linux/amd64 is not claimed as tested** unless you rebuild and verify on amd64 hardware (or explicit `--platform linux/amd64` emulation).
+
+Do not publish this unauthenticated stack to the public internet. Milestone 8 adds authentication.
+
+### Three-terminal workflow (without Docker)
+
+Requires **Node.js 20+** (Node 22 is fine) for the frontend.
 
 ```bash
 # Terminal 1 — API
@@ -257,7 +294,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | In progress — Milestone 6 end-to-end reliability |
+| Phase 3, web application | In progress — Milestone 7 Docker / Linux CPU compatibility |
 
 Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 

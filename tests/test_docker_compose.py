@@ -1,0 +1,132 @@
+"""Static checks for the local Docker Compose stack (no daemon required)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+COMPOSE_PATH = ROOT / "docker-compose.yml"
+NGINX_PATH = ROOT / "docker" / "nginx.conf"
+ENV_EXAMPLE = ROOT / ".env.example"
+
+
+@pytest.fixture(scope="module")
+def compose() -> dict:
+    assert COMPOSE_PATH.is_file()
+    data = yaml.safe_load(COMPOSE_PATH.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def test_compose_defines_three_services(compose):
+    services = compose["services"]
+    assert set(services) == {"api", "worker", "frontend"}
+
+
+def test_shared_volume_paths_match_settings(compose):
+    for name in ("api", "worker"):
+        env = compose["services"][name]["environment"]
+        assert env["ROADVISION_UPLOAD_DIR"] == "/data/uploads"
+        assert env["ROADVISION_API_DATA_DIR"] == "/data/api"
+        assert env["ROADVISION_JOB_OUTPUT_DIR"] == "/data/jobs"
+        mounts = compose["services"][name]["volumes"]
+        assert "uploads_data:/data/uploads" in mounts
+        assert "api_data:/data/api" in mounts
+        assert "jobs_data:/data/jobs" in mounts
+
+
+def test_worker_uses_cpu_and_models_volume(compose):
+    worker = compose["services"]["worker"]
+    assert "${ROADVISION_WORKER_DEVICE:-cpu}" in str(worker["environment"]["ROADVISION_WORKER_DEVICE"])
+    assert "models_data:/models" in worker["volumes"]
+    assert worker["build"]["dockerfile"] == "docker/Dockerfile.worker"
+
+
+def test_frontend_proxies_and_localhost_bind(compose):
+    frontend = compose["services"]["frontend"]
+    ports = frontend["ports"]
+    assert ports == ["127.0.0.1:${ROADVISION_PORT:-8080}:80"]
+    assert frontend["build"]["dockerfile"] == "docker/Dockerfile.frontend"
+    # API must not publish host ports.
+    assert "ports" not in compose["services"]["api"]
+    assert "ports" not in compose["services"]["worker"]
+    assert compose["services"]["api"].get("expose") == ["8000"]
+
+
+def test_no_privileged_or_docker_socket(compose):
+    text = COMPOSE_PATH.read_text(encoding="utf-8")
+    assert "privileged:" not in text
+    assert "docker.sock" not in text
+    for service in compose["services"].values():
+        assert not service.get("privileged")
+        for mount in service.get("volumes", []):
+            assert "docker.sock" not in str(mount)
+
+
+def test_required_env_example_keys():
+    text = ENV_EXAMPLE.read_text(encoding="utf-8")
+    for key in (
+        "ROADVISION_PORT",
+        "ROADVISION_MAX_UPLOAD_BYTES",
+        "ROADVISION_WORKER_DEVICE",
+        "ROADVISION_WORKER_POLL_SECONDS",
+        "ROADVISION_WORKER_JOB_TIMEOUT_SECONDS",
+        "ROADVISION_PACKAGING_TIMEOUT_SECONDS",
+        "ROADVISION_RETENTION_DAYS",
+    ):
+        assert key in text
+
+
+def test_nginx_reverse_proxy_config():
+    text = NGINX_PATH.read_text(encoding="utf-8")
+    assert "proxy_pass http://api:8000/api/" in text
+    assert "proxy_pass http://api:8000/health" in text
+    assert "proxy_set_header Range $http_range" in text
+    assert "proxy_buffering off" in text
+    assert "client_max_body_size" in text
+
+
+def test_dockerfiles_and_ignore_exist():
+    assert (ROOT / "docker" / "Dockerfile.api").is_file()
+    assert (ROOT / "docker" / "Dockerfile.worker").is_file()
+    assert (ROOT / "docker" / "Dockerfile.frontend").is_file()
+    ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
+    for pattern in ("data/uploads", "data/api", "runs", "*.pt", ".venv", "evaluation/local"):
+        assert pattern in ignore
+
+
+def test_worker_dockerfile_installs_cpu_torch_and_ffmpeg():
+    text = (ROOT / "docker" / "Dockerfile.worker").read_text(encoding="utf-8")
+    assert "download.pytorch.org/whl/cpu" in text
+    assert "ffmpeg" in text
+    assert "torch==2.15.0" in text
+    assert "torchvision==0.29.2" in text
+
+
+def test_api_dockerfile_excludes_torch():
+    text = (ROOT / "docker" / "Dockerfile.api").read_text(encoding="utf-8")
+    assert "torch" not in text.lower()
+    assert "ultralytics" not in text.lower()
+    req = (ROOT / "docker" / "requirements-api.txt").read_text(encoding="utf-8")
+    assert "torch" not in req
+    assert "ultralytics" not in req
+    assert "opencv-python-headless" in req
+
+
+def test_missing_model_handled_by_entrypoint():
+    script = (ROOT / "docker" / "entrypoint-worker.sh").read_text(encoding="utf-8")
+    assert "/models/yolo11n.pt" in script
+    assert "YOLO(" in script
+
+
+@pytest.mark.parametrize(
+    "filename",
+    ["Dockerfile.api", "Dockerfile.worker", "Dockerfile.frontend", "nginx.conf"],
+)
+def test_docker_assets_are_non_empty(filename):
+    path = ROOT / "docker" / filename
+    assert path.stat().st_size > 50

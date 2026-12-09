@@ -1,0 +1,45 @@
+.git
+.github
+.venv
+.venv-onnx
+.smoke
+.pytest_cache
+__pycache__
+**/__pycache__
+*.pyc
+.DS_Store
+.env
+.env.*
+!.env.example
+*.env
+credentials.json
+admin.env
+*.log
+
+# Local media, databases, runs, and model weights (mounted/downloaded at runtime).
+data/uploads
+data/api
+data/videos
+data/evaluation
+runs
+evaluation/local
+*.pt
+*.onnx
+
+# Frontend build artifacts and dependencies (image builds its own).
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/.vite
+
+# Docs/assets not needed in runtime images (keep Docker context small).
+docs
+assets
+scripts
+*.md
+!README.md
+
+# Tests are not required inside runtime images.
+tests
+.cursor
+agent-transcripts

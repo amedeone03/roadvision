@@ -1,0 +1,103 @@
+# Local RoadVision stack: Nginx frontend + FastAPI API + CPU worker.
+# Published UI binds to 127.0.0.1 only. API and worker stay on the internal network.
+
+name: roadvision
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    restart: unless-stopped
+    environment:
+      ROADVISION_UPLOAD_DIR: /data/uploads
+      ROADVISION_API_DATA_DIR: /data/api
+      ROADVISION_JOB_OUTPUT_DIR: /data/jobs
+      ROADVISION_MAX_UPLOAD_BYTES: ${ROADVISION_MAX_UPLOAD_BYTES:-104857600}
+      ROADVISION_WORKER_POLL_SECONDS: ${ROADVISION_WORKER_POLL_SECONDS:-2}
+      ROADVISION_WORKER_JOB_TIMEOUT_SECONDS: ${ROADVISION_WORKER_JOB_TIMEOUT_SECONDS:-3600}
+      ROADVISION_PACKAGING_TIMEOUT_SECONDS: ${ROADVISION_PACKAGING_TIMEOUT_SECONDS:-600}
+      ROADVISION_RETENTION_DAYS: ${ROADVISION_RETENTION_DAYS:-14}
+    volumes:
+      - uploads_data:/data/uploads
+      - api_data:/data/api
+      - jobs_data:/data/jobs
+    # No host ports: reachable only via the Compose network (frontend proxy).
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - roadvision
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    restart: unless-stopped
+    environment:
+      ROADVISION_UPLOAD_DIR: /data/uploads
+      ROADVISION_API_DATA_DIR: /data/api
+      ROADVISION_JOB_OUTPUT_DIR: /data/jobs
+      ROADVISION_WORKER_DEVICE: ${ROADVISION_WORKER_DEVICE:-cpu}
+      ROADVISION_WORKER_POLL_SECONDS: ${ROADVISION_WORKER_POLL_SECONDS:-2}
+      ROADVISION_WORKER_JOB_TIMEOUT_SECONDS: ${ROADVISION_WORKER_JOB_TIMEOUT_SECONDS:-3600}
+      ROADVISION_PACKAGING_TIMEOUT_SECONDS: ${ROADVISION_PACKAGING_TIMEOUT_SECONDS:-600}
+      ROADVISION_RETENTION_DAYS: ${ROADVISION_RETENTION_DAYS:-14}
+      ROADVISION_FFMPEG_BIN: ffmpeg
+      ROADVISION_FFPROBE_BIN: ffprobe
+    volumes:
+      - uploads_data:/data/uploads
+      - api_data:/data/api
+      - jobs_data:/data/jobs
+      - models_data:/models
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import shutil; from pathlib import Path; assert shutil.which('ffmpeg'); assert Path('/data/api').is_dir()",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    networks:
+      - roadvision
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ROADVISION_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - roadvision
+
+volumes:
+  uploads_data:
+  api_data:
+  jobs_data:
+  models_data:
+
+networks:
+  roadvision:
+    driver: bridge
