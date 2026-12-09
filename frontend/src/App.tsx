@@ -1,0 +1,315 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
+import { createJob, getJob, uploadVideo } from './api'
+import type { JobStatusResponse, UiPhase } from './types'
+import { ApiError } from './types'
+
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+const POLL_INTERVAL_MS = 2000
+
+function formatBytes(size: number): string {
+  if (size < 1024) {
+    return `${size} B`
+  }
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(1)} KB`
+  }
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function isMp4File(file: File): boolean {
+  const lower = file.name.toLowerCase()
+  return lower.endsWith('.mp4') || file.type === 'video/mp4'
+}
+
+function statusLabel(phase: UiPhase): string {
+  switch (phase) {
+    case 'uploading':
+      return 'Uploading'
+    case 'creating_job':
+      return 'Starting analysis'
+    case 'queued':
+      return 'Queued'
+    case 'running':
+      return 'Running'
+    case 'completed':
+      return 'Completed'
+    case 'failed':
+      return 'Failed'
+    default:
+      return 'Waiting for a video'
+  }
+}
+
+function isBusy(phase: UiPhase): boolean {
+  return (
+    phase === 'uploading' ||
+    phase === 'creating_job' ||
+    phase === 'queued' ||
+    phase === 'running'
+  )
+}
+
+export default function App() {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [validationError, setValidationError] = useState<string | null>(null)
+  const [phase, setPhase] = useState<UiPhase>('idle')
+  const [job, setJob] = useState<JobStatusResponse | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const mountedRef = useRef(true)
+  const pollingRef = useRef(false)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!job || (job.status !== 'queued' && job.status !== 'running')) {
+      return
+    }
+
+    let cancelled = false
+
+    const poll = async () => {
+      if (cancelled || pollingRef.current || !mountedRef.current) {
+        return
+      }
+      pollingRef.current = true
+      try {
+        const next = await getJob(job.job_id)
+        if (cancelled || !mountedRef.current) {
+          return
+        }
+        setJob(next)
+        setPhase(next.status)
+        if (next.status === 'failed') {
+          setError(next.error || 'Processing failed.')
+        }
+        if (next.status === 'completed') {
+          setError(null)
+        }
+      } catch (err) {
+        if (cancelled || !mountedRef.current) {
+          return
+        }
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : 'Could not refresh job status.'
+        setError(message)
+        setPhase('failed')
+      } finally {
+        pollingRef.current = false
+      }
+    }
+
+    void poll()
+    const timer = window.setInterval(() => {
+      void poll()
+    }, POLL_INTERVAL_MS)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [job?.job_id, job?.status])
+
+  function onFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null
+    setValidationError(null)
+    setError(null)
+
+    if (!file) {
+      setSelectedFile(null)
+      return
+    }
+
+    if (!isMp4File(file)) {
+      setSelectedFile(null)
+      setValidationError('Please choose an MP4 video (.mp4).')
+      event.target.value = ''
+      return
+    }
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setSelectedFile(null)
+      setValidationError(
+        `This file is ${formatBytes(file.size)}. The default upload limit is 100 MB.`,
+      )
+      event.target.value = ''
+      return
+    }
+
+    setSelectedFile(file)
+    if (phase === 'completed' || phase === 'failed' || phase === 'idle') {
+      setPhase('idle')
+      setJob(null)
+    }
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedFile || isBusy(phase)) {
+      return
+    }
+
+    setError(null)
+    setValidationError(null)
+    setJob(null)
+
+    try {
+      setPhase('uploading')
+      const uploaded = await uploadVideo(selectedFile)
+      if (!mountedRef.current) {
+        return
+      }
+
+      setPhase('creating_job')
+      const created = await createJob(uploaded.video_id)
+      if (!mountedRef.current) {
+        return
+      }
+
+      setJob({
+        job_id: created.job_id,
+        video_id: created.video_id,
+        status: created.status,
+        created_at: created.created_at,
+        started_at: null,
+        finished_at: null,
+        error: null,
+        artifacts: [],
+      })
+      setPhase(created.status)
+    } catch (err) {
+      if (!mountedRef.current) {
+        return
+      }
+      const message =
+        err instanceof ApiError ? err.message : 'Upload or analysis could not start.'
+      setError(message)
+      setPhase('failed')
+    }
+  }
+
+  const busy = isBusy(phase)
+
+  return (
+    <div className="page">
+      <header className="hero">
+        <p className="eyebrow">RoadVision</p>
+        <h1>Experimental dashcam video analysis</h1>
+        <p className="lede">
+          Upload an MP4, run the existing RoadVision pipeline, and watch the job
+          move from queued to completed.
+        </p>
+      </header>
+
+      <main className="layout">
+        <section className="card" aria-labelledby="upload-title">
+          <div className="card-header">
+            <h2 id="upload-title">Upload</h2>
+            <p>MP4 only. Default maximum size: 100 MB.</p>
+          </div>
+
+          <form className="upload-form" onSubmit={onSubmit}>
+            <label className="file-label" htmlFor="video-file">
+              Choose MP4 video
+            </label>
+            <input
+              id="video-file"
+              type="file"
+              accept=".mp4,video/mp4"
+              onChange={onFileChange}
+              disabled={busy}
+            />
+
+            {selectedFile ? (
+              <p className="file-meta" data-testid="selected-file">
+                Selected: <strong>{selectedFile.name}</strong> (
+                {formatBytes(selectedFile.size)})
+              </p>
+            ) : (
+              <p className="file-meta muted">No file selected yet.</p>
+            )}
+
+            {validationError ? (
+              <p className="message error" role="alert">
+                {validationError}
+              </p>
+            ) : null}
+
+            <button type="submit" disabled={!selectedFile || busy}>
+              {busy ? 'Working…' : 'Upload and Analyze'}
+            </button>
+          </form>
+        </section>
+
+        <section className="card" aria-labelledby="status-title">
+          <div className="card-header">
+            <h2 id="status-title">Processing</h2>
+            <p>Job status updates while the worker is active.</p>
+          </div>
+
+          <div className="status-row">
+            <span className={`badge badge-${phase}`}>{statusLabel(phase)}</span>
+            {busy ? <span className="spinner" aria-hidden="true" /> : null}
+          </div>
+
+          {job ? (
+            <dl className="details">
+              <div>
+                <dt>Job ID</dt>
+                <dd data-testid="job-id">{job.job_id}</dd>
+              </div>
+              <div>
+                <dt>Video ID</dt>
+                <dd>{job.video_id}</dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd>{job.created_at}</dd>
+              </div>
+              {job.started_at ? (
+                <div>
+                  <dt>Started</dt>
+                  <dd>{job.started_at}</dd>
+                </div>
+              ) : null}
+              {job.finished_at ? (
+                <div>
+                  <dt>Finished</dt>
+                  <dd>{job.finished_at}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : (
+            <p className="muted">No analysis job yet.</p>
+          )}
+
+          {phase === 'completed' ? (
+            <p className="message success" role="status">
+              Analysis completed. Artifact download and playback arrive in the
+              next milestone.
+            </p>
+          ) : null}
+
+          {error ? (
+            <p className="message error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </section>
+      </main>
+
+      <footer className="notice">
+        RoadVision provides experimental image-space analysis. It is not a
+        validated collision-warning system and must not be used for driving-safety
+        decisions.
+      </footer>
+    </div>
+  )
+}

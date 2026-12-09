@@ -80,9 +80,13 @@ RoadVision v1.0 is the CLI above. Phase 0 recorded Apple Silicon profiling and t
 
 The proxy numbers are **not** independently validated accuracy. No held-out benchmark accuracy has been established. The full independent evaluation remains incomplete until a second person adjudicates the subset.
 
-## Local API
+## Local web application
 
-The FastAPI backend is a thin HTTP layer around RoadVision. Upload and job creation run in the API process. Inference runs in a separate worker that launches the existing CLI.
+The FastAPI backend accepts uploads and creates jobs. A separate worker runs the existing RoadVision CLI. The React frontend uploads a video, starts analysis, and polls job status.
+
+Requires **Node.js 20+** (Node 22 is fine) for the frontend.
+
+### Three-terminal workflow
 
 ```bash
 # Terminal 1 — API
@@ -90,27 +94,28 @@ python -m uvicorn backend.main:app --reload
 
 # Terminal 2 — worker (one process only)
 python -m backend.worker
+
+# Terminal 3 — frontend
+cd frontend
+npm install
+npm run dev
 ```
 
+Then open [http://localhost:5173](http://localhost:5173).
+
+Vite proxies `/api` and `/health` to `http://127.0.0.1:8000`, so the browser talks to the frontend origin only. You do not need CORS for local development.
+
+- Frontend: [http://localhost:5173](http://localhost:5173)
 - Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
-- Interactive docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- Interactive API docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+
+### API endpoints
+
 - Upload: `POST /api/videos` (multipart form field `file`, MP4 only)
 - Create job: `POST /api/jobs` with JSON `{"video_id": "<uuid>"}`
 - Job status: `GET /api/jobs/{job_id}`
 
-### Upload a video
-
-1. Start the API with the command above.
-2. Open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
-3. Expand `POST /api/videos`, click **Try it out**, choose an `.mp4` file, and execute.
-
 A successful upload returns HTTP 201 with `video_id`, the original `filename`, `size_bytes`, and `status: uploaded`. Files are stored under `data/uploads/<video_id>/video.mp4`. That directory is gitignored. The client filename is never used as a filesystem path.
-
-### Process an uploaded video
-
-1. Keep the API running and start `python -m backend.worker` in a second terminal.
-2. In `/docs`, call `POST /api/jobs` with the `video_id` from the upload response.
-3. Poll `GET /api/jobs/{job_id}` until `status` is `completed` or `failed`.
 
 A new job returns HTTP 202 with `status: queued`. The worker claims it, runs:
 
@@ -118,7 +123,7 @@ A new job returns HTTP 202 with `status: queued`. The worker claims it, runs:
 python -m roadvision run --input data/uploads/<video_id>/video.mp4 --output runs/jobs/<job_id>
 ```
 
-and writes `annotated.mp4`, `observations.csv`, `events.csv`, and `metadata.json` under `runs/jobs/<job_id>/`. Job metadata lives in the gitignored SQLite file `data/api/jobs.sqlite`. API responses list artifact names only; they never include absolute server paths. Artifact download endpoints are not implemented yet.
+and writes `annotated.mp4`, `observations.csv`, `events.csv`, and `metadata.json` under `runs/jobs/<job_id>/`. Job metadata lives in the gitignored SQLite file `data/api/jobs.sqlite`. API responses list artifact names only; they never include absolute server paths. Artifact download and annotated playback are not implemented yet (Milestone 5).
 
 Job states: `queued` → `running` → `completed` or `failed`.
 
@@ -148,6 +153,11 @@ ROADVISION_WORKER_DEVICE=cpu python -m backend.worker
 ```bash
 python -m pytest tests -q
 python -m roadvision --help
+
+cd frontend
+npm test
+npm run typecheck
+npm run build
 ```
 
 Pushes to `main` and pull requests run `python -m pytest tests -q` on Ubuntu with Python 3.12. The job installs `requirements.txt`. It does not download model weights or the reference video. Tests that need those local files skip.
@@ -176,7 +186,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | In progress — Milestone 3 processing jobs |
+| Phase 3, web application | In progress — Milestone 4 React frontend |
 
 Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 
@@ -185,7 +195,8 @@ Phase 3 is a local interface around `python -m roadvision run`. It will not chan
 | Path | Contents |
 |---|---|
 | `roadvision/` | Application and CLI |
-| `backend/` | FastAPI web API |
+| `backend/` | FastAPI web API and worker |
+| `frontend/` | React + TypeScript UI |
 | `src/` | Lane, association, and motion algorithms |
 | `configs/` | Application and tracker settings |
 | `scripts/` | Reproducible experiments |
