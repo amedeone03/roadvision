@@ -80,6 +80,17 @@ RoadVision v1.0 is the CLI above. Phase 0 recorded Apple Silicon profiling and t
 
 The proxy numbers are **not** independently validated accuracy. No held-out benchmark accuracy has been established. The full independent evaluation remains incomplete until a second person adjudicates the subset.
 
+## Local API (Milestone 1)
+
+The FastAPI backend is a thin HTTP layer around RoadVision. Milestone 1 only exposes a health check. It does not upload videos or run inference.
+
+```bash
+python -m uvicorn backend.main:app --reload
+```
+
+- Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
+- Interactive docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+
 ## Testing
 
 ```bash
@@ -113,7 +124,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | Next, not started |
+| Phase 3, web application | In progress — Milestone 1 health API |
 
 Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 
@@ -122,6 +133,7 @@ Phase 3 is a local interface around `python -m roadvision run`. It will not chan
 | Path | Contents |
 |---|---|
 | `roadvision/` | Application and CLI |
+| `backend/` | FastAPI web API |
 | `src/` | Lane, association, and motion algorithms |
 | `configs/` | Application and tracker settings |
 | `scripts/` | Reproducible experiments |
