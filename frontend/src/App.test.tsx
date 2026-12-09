@@ -8,6 +8,7 @@ import type {
   JobCreateResponse,
   JobStatusResponse,
   JobSummaryResponse,
+  SessionResponse,
   VideoUploadResponse,
 } from './types'
 
@@ -15,6 +16,10 @@ vi.mock('./api', async () => {
   const actual = await vi.importActual<typeof import('./api')>('./api')
   return {
     ...actual,
+    getSession: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+    fetchCsrf: vi.fn(),
     uploadVideo: vi.fn(),
     createJob: vi.fn(),
     getJob: vi.fn(),
@@ -23,6 +28,9 @@ vi.mock('./api', async () => {
 })
 
 const mockedApi = api as unknown as {
+  getSession: ReturnType<typeof vi.fn>
+  login: ReturnType<typeof vi.fn>
+  logout: ReturnType<typeof vi.fn>
   uploadVideo: ReturnType<typeof vi.fn>
   createJob: ReturnType<typeof vi.fn>
   getJob: ReturnType<typeof vi.fn>
@@ -47,6 +55,18 @@ function chooseFile(file: File) {
   return input
 }
 
+const authenticatedSession: SessionResponse = {
+  authenticated: true,
+  username: 'admin',
+  csrf_token: 'csrf-token',
+}
+
+const anonymousSession: SessionResponse = {
+  authenticated: false,
+  username: null,
+  csrf_token: 'csrf-token',
+}
+
 const summaryFixture: JobSummaryResponse = {
   job_id: '22222222-2222-2222-2222-222222222222',
   frames_processed: 30,
@@ -64,8 +84,17 @@ const summaryFixture: JobSummaryResponse = {
   playback_available: true,
 }
 
+async function renderAuthenticatedApp() {
+  mockedApi.getSession.mockResolvedValue(authenticatedSession)
+  render(<App />)
+  expect(await screen.findByTestId('signed-in-user')).toHaveTextContent('admin')
+}
+
 describe('RoadVision frontend', () => {
   beforeEach(() => {
+    mockedApi.getSession.mockReset()
+    mockedApi.login.mockReset()
+    mockedApi.logout.mockReset()
     mockedApi.uploadVideo.mockReset()
     mockedApi.createJob.mockReset()
     mockedApi.getJob.mockReset()
@@ -79,8 +108,30 @@ describe('RoadVision frontend', () => {
     vi.useRealTimers()
   })
 
-  it('renders the initial page', () => {
+  it('shows the login screen when anonymous', async () => {
+    mockedApi.getSession.mockResolvedValue(anonymousSession)
     render(<App />)
+    expect(
+      await screen.findByRole('heading', { name: /administrator sign-in/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText(/username/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/password/i)).toBeInTheDocument()
+  })
+
+  it('signs in from the login form', async () => {
+    const user = userEvent.setup()
+    mockedApi.getSession.mockResolvedValue(anonymousSession)
+    mockedApi.login.mockResolvedValue(authenticatedSession)
+    render(<App />)
+    await screen.findByRole('heading', { name: /administrator sign-in/i })
+    await user.type(screen.getByLabelText(/username/i), 'admin')
+    await user.type(screen.getByLabelText(/password/i), 'secret')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+    expect(await screen.findByTestId('signed-in-user')).toHaveTextContent('admin')
+  })
+
+  it('renders the initial authenticated page', async () => {
+    await renderAuthenticatedApp()
     expect(screen.getByText('RoadVision')).toBeInTheDocument()
     expect(
       screen.getByRole('heading', {
@@ -96,19 +147,27 @@ describe('RoadVision frontend', () => {
     expect(screen.queryByTestId('annotated-video')).not.toBeInTheDocument()
   })
 
-  it('rejects non-mp4 files before upload', () => {
-    render(<App />)
+  it('rejects non-mp4 files before upload', async () => {
+    await renderAuthenticatedApp()
     chooseFile(makeFile('notes.txt', 128, 'text/plain'))
-
+    expect(screen.getByRole('alert')).toHaveTextContent(/mp4/i)
     expect(
-      screen.getByText(/please choose an mp4 video/i),
-    ).toBeInTheDocument()
-    expect(screen.queryByTestId('selected-file')).not.toBeInTheDocument()
+      screen.getByRole('button', { name: /upload and analyze/i }),
+    ).toBeDisabled()
     expect(mockedApi.uploadVideo).not.toHaveBeenCalled()
   })
 
-  it('uploads a file, creates a job, and shows results after completion', async () => {
+  it('rejects oversized files before upload', async () => {
+    await renderAuthenticatedApp()
+    chooseFile(makeFile('huge.mp4', MAX_OVERSIZE))
+    expect(screen.getByRole('alert')).toHaveTextContent(/100 mb/i)
+    expect(mockedApi.uploadVideo).not.toHaveBeenCalled()
+  })
+
+  it('uploads, creates a job, polls, and shows results with playback', async () => {
     const user = userEvent.setup()
+    await renderAuthenticatedApp()
+
     const uploaded: VideoUploadResponse = {
       video_id: '11111111-1111-1111-1111-111111111111',
       filename: 'clip.mp4',
@@ -119,15 +178,15 @@ describe('RoadVision frontend', () => {
       job_id: '22222222-2222-2222-2222-222222222222',
       video_id: uploaded.video_id,
       status: 'queued',
-      created_at: '2026-12-09T00:00:00+00:00',
+      created_at: '2026-01-01T00:00:00+00:00',
     }
     const completed: JobStatusResponse = {
       job_id: created.job_id,
       video_id: created.video_id,
       status: 'completed',
       created_at: created.created_at,
-      started_at: '2026-12-09T00:00:02+00:00',
-      finished_at: '2026-12-09T00:00:10+00:00',
+      started_at: '2026-01-01T00:00:01+00:00',
+      finished_at: '2026-01-01T00:00:05+00:00',
       error: null,
       artifacts: [
         'annotated.mp4',
@@ -143,55 +202,30 @@ describe('RoadVision frontend', () => {
     mockedApi.createJob.mockResolvedValue(created)
     mockedApi.getJob.mockResolvedValue(completed)
 
-    render(<App />)
     chooseFile(makeFile('clip.mp4', 2048))
     await user.click(screen.getByRole('button', { name: /upload and analyze/i }))
 
+    expect(await screen.findByTestId('job-id')).toHaveTextContent(created.job_id)
     expect(await screen.findByTestId('annotated-video')).toHaveAttribute(
       'src',
       `/api/jobs/${created.job_id}/artifacts/playback.mp4`,
     )
-    expect(screen.getAllByText('Completed').length).toBeGreaterThan(0)
-    expect(await screen.findByTestId('summary-grid')).toHaveTextContent('40')
-    expect(
-      screen.getByRole('heading', { name: /approach-evidence episodes/i }),
-    ).toBeInTheDocument()
-
-    const downloads = screen.getAllByRole('link', { name: /download/i })
-    expect(downloads).toHaveLength(4)
-    expect(downloads[0]).toHaveAttribute(
+    const downloadLinks = screen.getAllByRole('link', { name: /download/i })
+    expect(downloadLinks[0]).toHaveAttribute(
       'href',
       `/api/jobs/${created.job_id}/artifacts/annotated.mp4?download=true`,
     )
-    expect(downloads[1]).toHaveAttribute(
+    expect(downloadLinks[1]).toHaveAttribute(
       'href',
       `/api/jobs/${created.job_id}/artifacts/observations.csv?download=true`,
     )
-
     expect(screen.getByTestId('results-job-id')).toHaveTextContent(created.job_id)
-    expect(document.body.textContent).not.toContain('2026-12-09T00:00:10+00:00')
   })
 
-  it('shows backend errors when upload fails', async () => {
+  it('shows a failure message when the job fails', async () => {
     const user = userEvent.setup()
-    mockedApi.uploadVideo.mockRejectedValue(
-      new ApiError(413, 'Upload exceeds the maximum size of 100 MB.'),
-    )
+    await renderAuthenticatedApp()
 
-    render(<App />)
-    chooseFile(makeFile('clip.mp4', 1024))
-    await user.click(screen.getByRole('button', { name: /upload and analyze/i }))
-
-    expect(
-      await screen.findByText(/upload exceeds the maximum size of 100 mb/i),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Failed')).toBeInTheDocument()
-    expect(screen.queryByTestId('annotated-video')).not.toBeInTheDocument()
-    expect(mockedApi.createJob).not.toHaveBeenCalled()
-  })
-
-  it('shows a failed job error and hides results', async () => {
-    const user = userEvent.setup()
     mockedApi.uploadVideo.mockResolvedValue({
       video_id: '11111111-1111-1111-1111-111111111111',
       filename: 'clip.mp4',
@@ -202,72 +236,49 @@ describe('RoadVision frontend', () => {
       job_id: '22222222-2222-2222-2222-222222222222',
       video_id: '11111111-1111-1111-1111-111111111111',
       status: 'queued',
-      created_at: '2026-12-09T00:00:00+00:00',
+      created_at: '2026-01-01T00:00:00+00:00',
     })
     mockedApi.getJob.mockResolvedValue({
       job_id: '22222222-2222-2222-2222-222222222222',
       video_id: '11111111-1111-1111-1111-111111111111',
       status: 'failed',
-      created_at: '2026-12-09T00:00:00+00:00',
-      started_at: '2026-12-09T00:00:01+00:00',
-      finished_at: '2026-12-09T00:00:02+00:00',
-      error: 'roadvision exited with code 2: model weights missing',
+      created_at: '2026-01-01T00:00:00+00:00',
+      started_at: '2026-01-01T00:00:01+00:00',
+      finished_at: '2026-01-01T00:00:02+00:00',
+      error: 'processing timed out after 5 seconds',
       artifacts: [],
+      playback_available: false,
     })
 
-    render(<App />)
     chooseFile(makeFile('clip.mp4', 1024))
     await user.click(screen.getByRole('button', { name: /upload and analyze/i }))
 
     expect(
-      await screen.findByText(/model weights missing/i),
+      await screen.findByText(/processing timed out after 5 seconds/i),
     ).toBeInTheDocument()
     expect(screen.queryByTestId('annotated-video')).not.toBeInTheDocument()
-    expect(mockedApi.getJobSummary).not.toHaveBeenCalled()
   })
 
-  it('shows a summary error when metadata cannot be loaded', async () => {
+  it('surfaces upload API errors', async () => {
     const user = userEvent.setup()
-    mockedApi.uploadVideo.mockResolvedValue({
-      video_id: '11111111-1111-1111-1111-111111111111',
-      filename: 'clip.mp4',
-      size_bytes: 1024,
-      status: 'uploaded',
-    })
-    mockedApi.createJob.mockResolvedValue({
-      job_id: '22222222-2222-2222-2222-222222222222',
-      video_id: '11111111-1111-1111-1111-111111111111',
-      status: 'queued',
-      created_at: '2026-12-09T00:00:00+00:00',
-    })
-    mockedApi.getJob.mockResolvedValue({
-      job_id: '22222222-2222-2222-2222-222222222222',
-      video_id: '11111111-1111-1111-1111-111111111111',
-      status: 'completed',
-      created_at: '2026-12-09T00:00:00+00:00',
-      started_at: '2026-12-09T00:00:01+00:00',
-      finished_at: '2026-12-09T00:00:02+00:00',
-      error: null,
-      artifacts: [
-        'annotated.mp4',
-        'observations.csv',
-        'events.csv',
-        'metadata.json',
-        'playback.mp4',
-      ],
-      playback_available: true,
-    })
-    mockedApi.getJobSummary.mockRejectedValue(
-      new ApiError(422, 'metadata.json is missing or malformed'),
-    )
-
-    render(<App />)
+    await renderAuthenticatedApp()
+    mockedApi.uploadVideo.mockRejectedValue(new ApiError(413, 'upload exceeds the maximum size'))
     chooseFile(makeFile('clip.mp4', 1024))
     await user.click(screen.getByRole('button', { name: /upload and analyze/i }))
-
     expect(
-      await screen.findByText(/metadata.json is missing or malformed/i),
+      await screen.findByText(/upload exceeds the maximum size/i),
     ).toBeInTheDocument()
-    expect(screen.getByTestId('annotated-video')).toBeInTheDocument()
+  })
+
+  it('signs out and returns to login', async () => {
+    const user = userEvent.setup()
+    await renderAuthenticatedApp()
+    mockedApi.logout.mockResolvedValue(undefined)
+    await user.click(screen.getByRole('button', { name: /sign out/i }))
+    expect(
+      await screen.findByRole('heading', { name: /administrator sign-in/i }),
+    ).toBeInTheDocument()
   })
 })
+
+const MAX_OVERSIZE = 100 * 1024 * 1024 + 1

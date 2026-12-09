@@ -51,12 +51,21 @@ def create_job(video_id: str) -> dict:
 
     with connect() as connection:
         init_db(connection)
-        job = insert_job(
-            connection,
-            job_id=job_id,
-            video_id=video_id,
-            output_dir=relative_output,
-        )
+        try:
+            job = insert_job(
+                connection,
+                job_id=job_id,
+                video_id=video_id,
+                output_dir=relative_output,
+                max_active_jobs=settings.MAX_ACTIVE_JOBS,
+            )
+        except RuntimeError as exc:
+            if "active job limit" in str(exc):
+                raise HTTPException(
+                    status_code=503,
+                    detail="too many active jobs; wait for queued or running work to finish",
+                ) from exc
+            raise
     logger.info("job created job_id=%s video_id=%s", job_id, video_id)
     return job
 

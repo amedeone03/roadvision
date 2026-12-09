@@ -52,6 +52,28 @@ def init_db(connection: sqlite3.Connection) -> None:
         )
         """
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS sessions (
+            session_id TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            attempt_key TEXT NOT NULL,
+            attempted_at TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_login_attempts_key_time "
+        "ON login_attempts (attempt_key, attempted_at)"
+    )
     connection.commit()
 
 
@@ -63,6 +85,13 @@ def row_to_job(row: sqlite3.Row | None) -> dict | None:
     return job
 
 
+def count_active_jobs(connection: sqlite3.Connection) -> int:
+    row = connection.execute(
+        "SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued', 'running')"
+    ).fetchone()
+    return int(row["n"] if row is not None else 0)
+
+
 def insert_job(
     connection: sqlite3.Connection,
     *,
@@ -70,19 +99,49 @@ def insert_job(
     video_id: str,
     output_dir: str,
     created_at: str | None = None,
+    max_active_jobs: int | None = None,
 ) -> dict:
+    """Insert a queued job.
+
+    When max_active_jobs is set, the count check and insert run under
+    BEGIN IMMEDIATE so concurrent creates cannot bypass the limit.
+    """
+
     created = created_at or utc_now()
-    connection.execute(
-        """
-        INSERT INTO jobs (
-            job_id, video_id, status, created_at, started_at, finished_at,
-            error, output_dir, artifacts
+    if max_active_jobs is None:
+        connection.execute(
+            """
+            INSERT INTO jobs (
+                job_id, video_id, status, created_at, started_at, finished_at,
+                error, output_dir, artifacts
+            )
+            VALUES (?, ?, 'queued', ?, NULL, NULL, NULL, ?, '[]')
+            """,
+            (job_id, video_id, created, output_dir),
         )
-        VALUES (?, ?, 'queued', ?, NULL, NULL, NULL, ?, '[]')
-        """,
-        (job_id, video_id, created, output_dir),
-    )
-    connection.commit()
+        connection.commit()
+        return get_job(connection, job_id)
+
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        active = count_active_jobs(connection)
+        if active >= max_active_jobs:
+            connection.commit()
+            raise RuntimeError("active job limit reached")
+        connection.execute(
+            """
+            INSERT INTO jobs (
+                job_id, video_id, status, created_at, started_at, finished_at,
+                error, output_dir, artifacts
+            )
+            VALUES (?, ?, 'queued', ?, NULL, NULL, NULL, ?, '[]')
+            """,
+            (job_id, video_id, created, output_dir),
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
     return get_job(connection, job_id)
 
 

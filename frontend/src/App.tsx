@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { createJob, getJob, uploadVideo } from './api'
+import { createJob, getJob, getSession, logout, uploadVideo } from './api'
+import LoginForm from './LoginForm'
 import ResultsPanel from './ResultsPanel'
-import type { JobStatusResponse, UiPhase } from './types'
+import type { AuthPhase, JobStatusResponse, UiPhase } from './types'
 import { ApiError } from './types'
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
@@ -63,11 +64,14 @@ function isBusy(phase: UiPhase): boolean {
 }
 
 export default function App() {
+  const [authPhase, setAuthPhase] = useState<AuthPhase>('checking')
+  const [username, setUsername] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [phase, setPhase] = useState<UiPhase>('idle')
   const [job, setJob] = useState<JobStatusResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [authError, setAuthError] = useState<string | null>(null)
   const mountedRef = useRef(true)
   const pollingRef = useRef(false)
 
@@ -75,6 +79,37 @@ export default function App() {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void getSession()
+      .then((session) => {
+        if (cancelled || !mountedRef.current) {
+          return
+        }
+        if (session.authenticated && session.username) {
+          setUsername(session.username)
+          setAuthPhase('authenticated')
+        } else {
+          setUsername(null)
+          setAuthPhase('anonymous')
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled || !mountedRef.current) {
+          return
+        }
+        setAuthPhase('anonymous')
+        setAuthError(
+          err instanceof ApiError
+            ? err.message
+            : 'Could not restore the session.',
+        )
+      })
+    return () => {
+      cancelled = true
     }
   }, [])
 
@@ -105,6 +140,14 @@ export default function App() {
         }
       } catch (err) {
         if (cancelled || !mountedRef.current) {
+          return
+        }
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthPhase('anonymous')
+          setUsername(null)
+          setAuthError('Session expired. Please sign in again.')
+          setPhase('idle')
+          setJob(null)
           return
         }
         const message =
@@ -201,6 +244,13 @@ export default function App() {
       if (!mountedRef.current) {
         return
       }
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthPhase('anonymous')
+        setUsername(null)
+        setAuthError('Session expired. Please sign in again.')
+        setPhase('idle')
+        return
+      }
       const message =
         err instanceof ApiError ? err.message : 'Upload or analysis could not start.'
       setError(message)
@@ -208,13 +258,82 @@ export default function App() {
     }
   }
 
+  async function onLogout() {
+    setAuthError(null)
+    try {
+      await logout()
+    } catch {
+      // Local UI still clears; next API call will require login.
+    }
+    setUsername(null)
+    setAuthPhase('anonymous')
+    setSelectedFile(null)
+    setJob(null)
+    setPhase('idle')
+    setError(null)
+  }
+
   const busy = isBusy(phase)
   const showResults = phase === 'completed' && job?.status === 'completed'
+
+  if (authPhase === 'checking') {
+    return (
+      <div className="page">
+        <header className="hero">
+          <p className="eyebrow">RoadVision</p>
+          <h1>Experimental dashcam video analysis</h1>
+          <p className="lede">Checking session…</p>
+        </header>
+      </div>
+    )
+  }
+
+  if (authPhase !== 'authenticated') {
+    return (
+      <div className="page">
+        <header className="hero">
+          <p className="eyebrow">RoadVision</p>
+          <h1>Experimental dashcam video analysis</h1>
+          <p className="lede">
+            Sign in with the administrator account configured for this private
+            demo.
+          </p>
+        </header>
+        {authError ? (
+          <p className="message error" role="alert">
+            {authError}
+          </p>
+        ) : null}
+        <LoginForm
+          onSuccess={(name) => {
+            setUsername(name)
+            setAuthPhase('authenticated')
+            setAuthError(null)
+          }}
+        />
+        <footer className="notice">
+          RoadVision provides experimental image-space analysis. Do not expose
+          this unauthenticated-looking UI publicly without reviewing Milestone 8
+          security limits.
+        </footer>
+      </div>
+    )
+  }
 
   return (
     <div className="page">
       <header className="hero">
-        <p className="eyebrow">RoadVision</p>
+        <div className="hero-top">
+          <p className="eyebrow">RoadVision</p>
+          <div className="session-bar">
+            <span className="muted" data-testid="signed-in-user">
+              Signed in as {username}
+            </span>
+            <button type="button" className="button-secondary" onClick={() => void onLogout()}>
+              Sign out
+            </button>
+          </div>
+        </div>
         <h1>Experimental dashcam video analysis</h1>
         <p className="lede">
           Upload an MP4, run the existing RoadVision pipeline, and inspect the

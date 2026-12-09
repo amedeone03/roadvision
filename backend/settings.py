@@ -34,3 +34,49 @@ PACKAGING_TIMEOUT_SECONDS = int(os.environ.get("ROADVISION_PACKAGING_TIMEOUT_SEC
 
 # Manual storage retention (days). Cleanup is dry-run by default; see backend.cleanup.
 RETENTION_DAYS = int(os.environ.get("ROADVISION_RETENTION_DAYS", "14"))
+
+# --- Single-admin authentication (fail closed when unset) ---
+ADMIN_USERNAME = os.environ.get("ROADVISION_ADMIN_USERNAME", "").strip()
+ADMIN_PASSWORD_HASH = os.environ.get("ROADVISION_ADMIN_PASSWORD_HASH", "").strip()
+SESSION_SECRET = os.environ.get("ROADVISION_SESSION_SECRET", "").strip()
+SESSION_TTL_SECONDS = int(os.environ.get("ROADVISION_SESSION_TTL_SECONDS", str(12 * 60 * 60)))
+# Secure cookies for HTTPS. Keep false for local HTTP (Vite / localhost Docker).
+SECURE_COOKIES = os.environ.get("ROADVISION_SECURE_COOKIES", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+SESSION_COOKIE_NAME = "roadvision_session"
+CSRF_COOKIE_NAME = "roadvision_csrf"
+CSRF_HEADER_NAME = "X-CSRF-Token"
+
+# Comma-separated browser origins allowed for CSRF Origin/Referer checks.
+_TRUSTED = os.environ.get(
+    "ROADVISION_TRUSTED_ORIGINS",
+    "http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:18080,http://localhost:18080",
+)
+TRUSTED_ORIGINS = tuple(
+    origin.strip().rstrip("/") for origin in _TRUSTED.split(",") if origin.strip()
+)
+
+# Optional Host header allow-list (comma-separated). Empty disables TrustedHostMiddleware.
+_TRUSTED_HOSTS = os.environ.get("ROADVISION_TRUSTED_HOSTS", "").strip()
+TRUSTED_HOSTS = tuple(h.strip() for h in _TRUSTED_HOSTS.split(",") if h.strip())
+
+# OpenAPI /docs and /redoc (disable for tighter production demos).
+ENABLE_DOCS = os.environ.get("ROADVISION_ENABLE_DOCS", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
+# Abuse / capacity controls.
+LOGIN_RATE_LIMIT_ATTEMPTS = int(os.environ.get("ROADVISION_LOGIN_RATE_LIMIT_ATTEMPTS", "10"))
+LOGIN_RATE_LIMIT_WINDOW_SECONDS = int(
+    os.environ.get("ROADVISION_LOGIN_RATE_LIMIT_WINDOW_SECONDS", "900")
+)
+MAX_ACTIVE_JOBS = int(os.environ.get("ROADVISION_MAX_ACTIVE_JOBS", "2"))
+# Total bytes across uploads + job outputs. Default 5 GiB.
+MAX_STORAGE_BYTES = int(os.environ.get("ROADVISION_MAX_STORAGE_BYTES", str(5 * 1024 * 1024 * 1024)))

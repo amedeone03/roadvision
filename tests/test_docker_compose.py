@@ -77,8 +77,59 @@ def test_required_env_example_keys():
         "ROADVISION_WORKER_JOB_TIMEOUT_SECONDS",
         "ROADVISION_PACKAGING_TIMEOUT_SECONDS",
         "ROADVISION_RETENTION_DAYS",
+        "ROADVISION_ADMIN_USERNAME",
+        "ROADVISION_ADMIN_PASSWORD_HASH",
+        "ROADVISION_SESSION_SECRET",
+        "ROADVISION_SECURE_COOKIES",
+        "ROADVISION_TRUSTED_ORIGINS",
+        "ROADVISION_MAX_ACTIVE_JOBS",
+        "ROADVISION_MAX_STORAGE_BYTES",
     ):
         assert key in text
+    assert "Do NOT escape dollars as $$" in text
+    assert "env_file" in text
+
+
+def test_compose_loads_auth_secrets_via_env_file(compose):
+    api = compose["services"]["api"]
+    env_file = api.get("env_file")
+    assert env_file, "api must load .env via env_file for Argon2 hashes"
+    # Accept string or list forms used by Compose YAML.
+    if isinstance(env_file, list):
+        assert any(
+            (item == ".env")
+            or (isinstance(item, dict) and item.get("path") == ".env")
+            or (isinstance(item, str) and item.endswith(".env"))
+            for item in env_file
+        )
+    else:
+        assert env_file == ".env" or str(env_file).endswith(".env")
+    env = api.get("environment") or {}
+    # Critical: do not re-interpolate the hash through ${ROADVISION_ADMIN_PASSWORD_HASH}.
+    joined = "\n".join(f"{k}: {v}" for k, v in env.items())
+    assert "ROADVISION_ADMIN_PASSWORD_HASH: ${ROADVISION_ADMIN_PASSWORD_HASH" not in joined
+    assert "ROADVISION_SESSION_SECRET: ${ROADVISION_SESSION_SECRET" not in joined
+
+
+def test_compose_interpolation_must_not_eat_argon2_prefix():
+    """Regression: ${HASH} re-interpolation turns $argon2id into an empty var."""
+
+    sample = "$argon2id$v=19$m=65536,t=3,p=4$salt$hash"
+    # Simulate the broken Compose pass that expands $argon2id as empty.
+    broken = sample.replace("$argon2id", "", 1)
+    assert sample.startswith("$argon2id$")
+    assert not broken.startswith("$argon2id$")
+    assert len(broken) == len(sample) - len("$argon2id")
+    # Source of truth: compose file must not re-declare the hash via ${...}.
+    text = COMPOSE_PATH.read_text(encoding="utf-8")
+    assert "env_file:" in text
+    # Ignore YAML comments that document the anti-pattern.
+    code_lines = [
+        line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")
+    ]
+    code = "\n".join(code_lines)
+    assert "${ROADVISION_ADMIN_PASSWORD_HASH" not in code
+    assert "${ROADVISION_SESSION_SECRET" not in code
 
 
 def test_nginx_reverse_proxy_config():
@@ -86,8 +137,10 @@ def test_nginx_reverse_proxy_config():
     assert "proxy_pass http://api:8000/api/" in text
     assert "proxy_pass http://api:8000/health" in text
     assert "proxy_set_header Range $http_range" in text
+    assert "proxy_set_header Cookie $http_cookie" in text
     assert "proxy_buffering off" in text
     assert "client_max_body_size" in text
+    assert "X-Frame-Options" in text
 
 
 def test_dockerfiles_and_ignore_exist():

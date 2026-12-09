@@ -10,6 +10,7 @@ import cv2
 from fastapi import HTTPException, UploadFile
 
 from backend import settings
+from backend.limits import enforce_storage_quota
 from backend.logging_config import get_logger
 
 STORED_FILENAME = "video.mp4"
@@ -68,6 +69,16 @@ async def save_uploaded_video(upload: UploadFile) -> dict:
             if declared > settings.MAX_UPLOAD_BYTES:
                 raise HTTPException(status_code=413, detail="upload exceeds the maximum size")
 
+    # Rough pre-check using Content-Length when present; stream still enforces
+    # MAX_UPLOAD_BYTES and a final quota check uses the written size.
+    declared_for_quota = 0
+    if content_length is not None:
+        try:
+            declared_for_quota = int(content_length)
+        except ValueError:
+            declared_for_quota = 0
+    enforce_storage_quota(incoming_bytes=declared_for_quota)
+
     video_id = str(uuid.uuid4())
     destination_dir = settings.UPLOAD_ROOT / video_id
     destination = destination_dir / STORED_FILENAME
@@ -102,6 +113,7 @@ async def save_uploaded_video(upload: UploadFile) -> dict:
         if size_bytes == 0:
             raise HTTPException(status_code=400, detail="uploaded file is empty")
 
+        enforce_storage_quota(incoming_bytes=0)
         _validate_with_opencv(destination)
     except Exception:
         _remove_incomplete(destination_dir)

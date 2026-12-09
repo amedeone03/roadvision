@@ -24,6 +24,7 @@ from backend.db import (
 from backend.video_packaging import PackagingError
 from backend.main import app
 from backend.uploads import STORED_FILENAME
+from tests.auth_helpers import csrf_headers, login_client
 
 
 client = TestClient(app)
@@ -75,11 +76,14 @@ def _write_synthetic_mp4(path: Path, frames: int = 3) -> Path:
 
 
 def _upload_video(api_env, tmp_path) -> str:
+    login_client(client)
     source = _write_synthetic_mp4(tmp_path / "clip.mp4")
+    headers = csrf_headers(client)
     with source.open("rb") as handle:
         response = client.post(
             "/api/videos",
             files={"file": ("clip.mp4", handle, "video/mp4")},
+            headers=headers,
         )
     assert response.status_code == 201
     video_id = response.json()["video_id"]
@@ -95,7 +99,7 @@ def _write_required_artifacts(directory: Path) -> None:
 
 def test_create_job_for_uploaded_video(api_env, tmp_path):
     video_id = _upload_video(api_env, tmp_path)
-    response = client.post("/api/jobs", json={"video_id": video_id})
+    response = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client))
     assert response.status_code == 202
     body = response.json()
     assert body["video_id"] == video_id
@@ -105,19 +109,25 @@ def test_create_job_for_uploaded_video(api_env, tmp_path):
 
 
 def test_invalid_and_unknown_video_ids_are_rejected(api_env):
-    invalid = client.post("/api/jobs", json={"video_id": "not-a-uuid"})
+    login_client(client)
+    invalid = client.post(
+        "/api/jobs",
+        json={"video_id": "not-a-uuid"},
+        headers=csrf_headers(client),
+    )
     assert invalid.status_code == 400
 
     missing = client.post(
         "/api/jobs",
         json={"video_id": "11111111-1111-1111-1111-111111111111"},
+        headers=csrf_headers(client),
     )
     assert missing.status_code == 404
 
 
 def test_get_job_status_and_unknown_job(api_env, tmp_path):
     video_id = _upload_video(api_env, tmp_path)
-    created = client.post("/api/jobs", json={"video_id": video_id})
+    created = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client))
     job_id = created.json()["job_id"]
 
     response = client.get(f"/api/jobs/{job_id}")
@@ -180,7 +190,7 @@ def test_claim_next_job_is_atomic(api_env):
 
 def test_worker_success_with_mocked_subprocess(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    created = client.post("/api/jobs", json={"video_id": video_id}).json()
+    created = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()
     job_id = created["job_id"]
 
     def fake_roadvision(input_path, output_dir):
@@ -212,7 +222,7 @@ def test_worker_success_with_mocked_subprocess(api_env, tmp_path, monkeypatch):
 
 def test_worker_packaging_failure_preserves_analysis_artifacts(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
 
     def fake_roadvision(input_path, output_dir):
         _write_required_artifacts(output_dir)
@@ -237,7 +247,7 @@ def test_worker_packaging_failure_preserves_analysis_artifacts(api_env, tmp_path
 
 def test_worker_failure_marks_job_failed(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
 
     def fake_roadvision(input_path, output_dir):
         raise RuntimeError("roadvision exited with code 2: model weights missing")
@@ -255,7 +265,7 @@ def test_worker_failure_marks_job_failed(api_env, tmp_path, monkeypatch):
 
 def test_worker_timeout_marks_job_failed(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
 
     def fake_roadvision(input_path, output_dir):
         raise RuntimeError("processing timed out after 5 seconds")
@@ -272,7 +282,7 @@ def test_worker_timeout_marks_job_failed(api_env, tmp_path, monkeypatch):
 
 def test_missing_artifacts_fail_the_job(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
 
     def fake_roadvision(input_path, output_dir):
         output_dir.mkdir(parents=True, exist_ok=True)

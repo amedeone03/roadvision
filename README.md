@@ -89,11 +89,12 @@ The FastAPI backend accepts uploads and creates jobs. A separate worker runs the
 Prerequisites: Docker Desktop (or another Docker Engine) with Compose v2.
 
 ```bash
-cp .env.example .env   # optional; defaults are safe for localhost
+cp .env.example .env
+# Required: set admin username, Argon2id password hash, and session secret (see Security).
 docker compose up --build
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080) (port from `ROADVISION_PORT`, default `8080`). If that port is already in use on your machine, set `ROADVISION_PORT` in `.env` (for example `18080`) and reopen the matching URL.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080) (port from `ROADVISION_PORT`, default `8080`). If that port is already in use on your machine, set `ROADVISION_PORT` in `.env` (for example `18080`) and reopen the matching URL. Sign in with the administrator username/password from `.env`.
 
 | Service | Role |
 |---|---|
@@ -247,13 +248,72 @@ Optional environment overrides:
 | `ROADVISION_FFPROBE_BIN` | `ffprobe` | ffprobe executable for playback validation |
 | `ROADVISION_PACKAGING_TIMEOUT_SECONDS` | `600` | Max seconds for packaging or probing |
 | `ROADVISION_RETENTION_DAYS` | `14` | Default age threshold for `backend.cleanup` |
+| `ROADVISION_ADMIN_USERNAME` | _(required)_ | Single administrator username |
+| `ROADVISION_ADMIN_PASSWORD_HASH` | _(required)_ | Argon2id hash from `python -m backend.hash_password` |
+| `ROADVISION_SESSION_SECRET` | _(required)_ | ≥32-character random secret for signed cookies |
+| `ROADVISION_SECURE_COOKIES` | `false` | Set `true` only behind real HTTPS |
+| `ROADVISION_TRUSTED_ORIGINS` | localhost UI origins | CSRF Origin/Referer allow-list |
+| `ROADVISION_TRUSTED_HOSTS` | _(empty)_ | Optional Host allow-list |
+| `ROADVISION_ENABLE_DOCS` | `false` | Expose `/docs` / OpenAPI when true |
+| `ROADVISION_SESSION_TTL_SECONDS` | `43200` | Session lifetime (12 hours) |
+| `ROADVISION_MAX_ACTIVE_JOBS` | `2` | Cap on queued+running jobs |
+| `ROADVISION_MAX_STORAGE_BYTES` | `5 GiB` | Cap across uploads + job outputs |
+| `ROADVISION_LOGIN_RATE_LIMIT_ATTEMPTS` | `10` | Failed logins per client key / window |
+| `ROADVISION_LOGIN_RATE_LIMIT_WINDOW_SECONDS` | `900` | Login rate-limit window |
 
 Example:
 
 ```bash
+export ROADVISION_ADMIN_USERNAME=admin
+export ROADVISION_ADMIN_PASSWORD_HASH="$(python -m backend.hash_password --password 'choose-a-strong-password')"
+export ROADVISION_SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 ROADVISION_MAX_UPLOAD_BYTES=52428800 python -m uvicorn backend.main:app --reload
 ROADVISION_WORKER_DEVICE=cpu python -m backend.worker
 ```
+
+## Security (private single-user demo)
+
+**Threat model.** Milestone 8 hardens a **private portfolio demo** run by one administrator on localhost or a private network. It is **not** a multi-tenant SaaS and is **not** ready for public internet exposure without further review (TLS termination you control, host firewalling, monitoring, and Milestone-level cloud hardening).
+
+**What we implemented**
+
+- One admin account from environment variables. No registration, no OAuth, no user table of passwords (only an Argon2id hash in config).
+- Server-side sessions in SQLite; signed **HttpOnly** `SameSite=Lax` session cookie; logout deletes the server row.
+- CSRF defense: double-submit CSRF cookie + `X-CSRF-Token` header, plus Origin/Referer allow-list (`ROADVISION_TRUSTED_ORIGINS`). SameSite alone is not treated as enough.
+- All upload/job/summary/artifact routes require authentication (HTTP 401 when anonymous). `/health` stays public and minimal.
+- Login rate limits (SQLite-backed), active-job caps, and a total storage quota. Upload size limits remain.
+- Nginx security headers, method limits on `/api/`, cookies forwarded for auth + Range video seeking. API does **not** trust arbitrary `X-Forwarded-*` to flip Secure cookies; set `ROADVISION_SECURE_COOKIES` explicitly for HTTPS.
+- OpenAPI `/docs` off by default.
+
+**Administrator setup**
+
+```bash
+python -m backend.hash_password          # interactive; prints Argon2id hash only
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Put the username, hash, and session secret in `.env` (Docker) or your shell env (local uvicorn). The API **refuses to start** if they are missing or the hash is not Argon2.
+
+For Docker Compose, paste the hash **exactly** as printed (it starts with `$argon2id$`). Prefer single quotes:
+
+```bash
+ROADVISION_ADMIN_PASSWORD_HASH='$argon2id$v=19$m=65536,t=3,p=4$...'
+```
+
+Do **not** rewrite `$` as `$$`. The API service loads `.env` through Compose `env_file`, which passes the hash through literally. Mapping the hash with `${ROADVISION_ADMIN_PASSWORD_HASH}` in `docker-compose.yml` would re-interpolate `$argon2id` as an empty variable and corrupt the value.
+
+Validate without printing secrets:
+
+```bash
+set -a && source .env && set +a
+python -m backend.check_auth_config
+```
+
+**Sessions.** Default TTL is 12 hours (`ROADVISION_SESSION_TTL_SECONDS`). Refresh restores the session via `GET /api/auth/session` (cookie). Tokens are never stored in `localStorage`.
+
+**Retention.** Uploads and outputs live in managed UUID directories / Docker volumes until you run `python -m backend.cleanup` (dry-run by default). Cleanup cannot leave those roots or follow symlinks out.
+
+**Known limitations.** No account recovery UI; single shared admin; CSRF allow-list must include every UI origin you use; login rate limits are per hashed client address in SQLite (fine for one host, not a global CDN); no public TLS provisioning in this milestone; do **not** publish this stack to the open internet yet.
 
 ## Testing
 
@@ -294,7 +354,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | In progress — Milestone 7 Docker / Linux CPU compatibility |
+| Phase 3, web application | In progress — Milestone 8 security / private single-user demo |
 
 Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 

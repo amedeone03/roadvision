@@ -19,9 +19,16 @@ from backend.db import (
     mark_completed,
 )
 from backend.main import app
+from tests.auth_helpers import login_client
 
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _login(api_env):
+    login_client(client)
+    return None
 
 COMPLETED_JOB = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 QUEUED_JOB = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"

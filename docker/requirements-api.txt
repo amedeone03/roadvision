@@ -3,7 +3,10 @@
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.15.1
+argon2-cffi==25.1.0
+argon2-cffi-bindings==25.1.0
 click==8.5.1
+itsdangerous==2.2.0
 fastapi==0.166.0
 h11==0.16.0
 idna==3.20

@@ -4,8 +4,19 @@ import type {
   JobCreateResponse,
   JobStatusResponse,
   JobSummaryResponse,
+  SessionResponse,
   VideoUploadResponse,
 } from './types'
+
+let csrfToken: string | null = null
+
+export function getCsrfToken(): string | null {
+  return csrfToken
+}
+
+export function setCsrfToken(token: string | null) {
+  csrfToken = token
+}
 
 async function readErrorMessage(response: Response): Promise<string> {
   try {
@@ -30,6 +41,12 @@ async function readErrorMessage(response: Response): Promise<string> {
     // Fall through to status text.
   }
 
+  if (response.status === 401) {
+    return 'Authentication required. Please sign in again.'
+  }
+  if (response.status === 403) {
+    return 'The request was rejected by security checks.'
+  }
   if (response.status === 413) {
     return 'Upload exceeds the maximum size of 100 MB.'
   }
@@ -42,16 +59,42 @@ async function readErrorMessage(response: Response): Promise<string> {
   if (response.status === 409) {
     return 'The job is not ready for results yet.'
   }
+  if (response.status === 429) {
+    return 'Too many attempts. Please wait and try again.'
+  }
+  if (response.status === 503) {
+    return 'The service is busy or unavailable. Try again later.'
+  }
+  if (response.status === 507) {
+    return 'Storage quota exceeded. Free space or raise the configured limit.'
+  }
   if (response.status >= 500) {
     return 'The server encountered an error. Try again later.'
   }
   return response.statusText || `Request failed with status ${response.status}`
 }
 
+function withCredentials(init?: RequestInit): RequestInit {
+  const headers = new Headers(init?.headers ?? undefined)
+  if (
+    init?.method &&
+    init.method.toUpperCase() !== 'GET' &&
+    init.method.toUpperCase() !== 'HEAD' &&
+    csrfToken
+  ) {
+    headers.set('X-CSRF-Token', csrfToken)
+  }
+  return {
+    ...init,
+    credentials: 'include',
+    headers,
+  }
+}
+
 async function requestJson<T>(input: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(input, init)
+    response = await fetch(input, withCredentials(init))
   } catch {
     throw new ApiError(0, 'Network error. Check that the API is running.')
   }
@@ -63,7 +106,49 @@ async function requestJson<T>(input: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T
 }
 
+export async function fetchCsrf(): Promise<string> {
+  const payload = await requestJson<SessionResponse>('/api/auth/csrf')
+  csrfToken = payload.csrf_token
+  return payload.csrf_token
+}
+
+export async function getSession(): Promise<SessionResponse> {
+  const payload = await requestJson<SessionResponse>('/api/auth/session')
+  csrfToken = payload.csrf_token
+  return payload
+}
+
+export async function login(
+  username: string,
+  password: string,
+): Promise<SessionResponse> {
+  if (!csrfToken) {
+    await fetchCsrf()
+  }
+  const payload = await requestJson<SessionResponse>('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  })
+  csrfToken = payload.csrf_token
+  return payload
+}
+
+export async function logout(): Promise<void> {
+  if (!csrfToken) {
+    await fetchCsrf()
+  }
+  await requestJson<{ detail: string }>('/api/auth/logout', {
+    method: 'POST',
+  })
+  csrfToken = null
+  await fetchCsrf()
+}
+
 export async function uploadVideo(file: File): Promise<VideoUploadResponse> {
+  if (!csrfToken) {
+    await fetchCsrf()
+  }
   const body = new FormData()
   body.append('file', file)
   return requestJson<VideoUploadResponse>('/api/videos', {
@@ -73,6 +158,9 @@ export async function uploadVideo(file: File): Promise<VideoUploadResponse> {
 }
 
 export async function createJob(videoId: string): Promise<JobCreateResponse> {
+  if (!csrfToken) {
+    await fetchCsrf()
+  }
   return requestJson<JobCreateResponse>('/api/jobs', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

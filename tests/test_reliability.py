@@ -26,6 +26,7 @@ from backend.db import (
 from backend.main import app
 from backend.video_packaging import PackagingError
 from backend.uploads import STORED_FILENAME
+from tests.auth_helpers import csrf_headers, login_client
 
 client = TestClient(app)
 
@@ -77,11 +78,14 @@ def _write_synthetic_mp4(path: Path, frames: int = 3) -> Path:
 
 
 def _upload_video(api_env, tmp_path) -> str:
+    login_client(client)
     source = _write_synthetic_mp4(tmp_path / "clip.mp4")
+    headers = csrf_headers(client)
     with source.open("rb") as handle:
         response = client.post(
             "/api/videos",
             files={"file": ("clip.mp4", handle, "video/mp4")},
+            headers=headers,
         )
     assert response.status_code == 201
     return response.json()["video_id"]
@@ -118,7 +122,7 @@ def _write_required_artifacts(directory: Path) -> None:
 
 def test_upload_create_worker_completed_flow(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    created = client.post("/api/jobs", json={"video_id": video_id})
+    created = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client))
     assert created.status_code == 202
     job_id = created.json()["job_id"]
 
@@ -159,7 +163,7 @@ def test_upload_create_worker_completed_flow(api_env, tmp_path, monkeypatch):
 
 def test_worker_failure_does_not_complete(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
 
     def fake_command(input_path, output_dir):
         return [sys.executable, "-c", "import sys; sys.exit(7)"]
@@ -177,7 +181,7 @@ def test_worker_failure_does_not_complete(api_env, tmp_path, monkeypatch):
 
 def test_processing_timeout_terminates_child(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
     marker = tmp_path / "child_marker.txt"
     monkeypatch.setattr(settings, "WORKER_JOB_TIMEOUT_SECONDS", 1)
 
@@ -217,7 +221,7 @@ def test_processing_timeout_terminates_child(api_env, tmp_path, monkeypatch):
 
 def test_missing_artifacts_and_missing_playback(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
 
     def partial_command(input_path, output_dir):
         return [
@@ -238,7 +242,7 @@ def test_missing_artifacts_and_missing_playback(api_env, tmp_path, monkeypatch):
 
     # Separate case: analysis OK, packaging skipped → not completed / no playback advertise.
     video_id2 = _upload_video(api_env, tmp_path)
-    job_id2 = client.post("/api/jobs", json={"video_id": video_id2}).json()["job_id"]
+    job_id2 = client.post("/api/jobs", json={"video_id": video_id2}, headers=csrf_headers(client)).json()["job_id"]
 
     def full_command(input_path, output_dir):
         return [
@@ -269,11 +273,12 @@ def test_missing_artifacts_and_missing_playback(api_env, tmp_path, monkeypatch):
 
 def test_job_persists_after_api_restart(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    created = client.post("/api/jobs", json={"video_id": video_id}).json()
+    created = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()
     job_id = created["job_id"]
 
     # New TestClient / reconnect still reads the same SQLite file.
     restarted = TestClient(app)
+    login_client(restarted)
     status = restarted.get(f"/api/jobs/{job_id}")
     assert status.status_code == 200
     body = status.json()
@@ -284,7 +289,7 @@ def test_job_persists_after_api_restart(api_env, tmp_path, monkeypatch):
 
 def test_worker_recovery_after_lock_reacquire(api_env, tmp_path):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
     output_dir = api_env["job_output"] / job_id
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "observations.csv").write_text("partial", encoding="utf-8")
@@ -310,7 +315,7 @@ def test_worker_recovery_after_lock_reacquire(api_env, tmp_path):
 
 def test_artifact_access_restrictions(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}).json()["job_id"]
+    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
 
     # Incomplete job cannot expose artifacts.
     assert client.get(f"/api/jobs/{job_id}/artifacts/annotated.mp4").status_code == 409

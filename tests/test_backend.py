@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from backend import settings
 from backend.main import app
 from backend.uploads import STORED_FILENAME
+from tests.auth_helpers import csrf_headers, login_client
 
 
 client = TestClient(app)
@@ -54,11 +55,14 @@ def test_unknown_endpoint_returns_404():
 
 
 def test_upload_mp4_stores_file_under_uuid(upload_root, tmp_path):
+    login_client(client)
     source = _write_synthetic_mp4(tmp_path / "clip.mp4")
+    headers = csrf_headers(client)
     with source.open("rb") as handle:
         response = client.post(
             "/api/videos",
             files={"file": ("drive.mp4", handle, "video/mp4")},
+            headers=headers,
         )
 
     assert response.status_code == 201
@@ -77,13 +81,16 @@ def test_upload_mp4_stores_file_under_uuid(upload_root, tmp_path):
 
 
 def test_upload_ids_are_unique(upload_root, tmp_path):
+    login_client(client)
     source = _write_synthetic_mp4(tmp_path / "clip.mp4")
     ids = set()
     for _ in range(2):
+        headers = csrf_headers(client)
         with source.open("rb") as handle:
             response = client.post(
                 "/api/videos",
                 files={"file": ("clip.mp4", handle, "video/mp4")},
+                headers=headers,
             )
         assert response.status_code == 201
         ids.add(response.json()["video_id"])
@@ -91,12 +98,15 @@ def test_upload_ids_are_unique(upload_root, tmp_path):
 
 
 def test_invalid_extension_is_rejected(upload_root, tmp_path):
+    login_client(client)
     source = tmp_path / "notes.txt"
     source.write_text("not a video", encoding="utf-8")
+    headers = csrf_headers(client)
     with source.open("rb") as handle:
         response = client.post(
             "/api/videos",
             files={"file": ("notes.txt", handle, "text/plain")},
+            headers=headers,
         )
     assert response.status_code == 400
     assert "mp4" in response.json()["detail"].lower()
@@ -104,12 +114,15 @@ def test_invalid_extension_is_rejected(upload_root, tmp_path):
 
 
 def test_disguised_mp4_is_rejected_and_cleaned_up(upload_root, tmp_path):
+    login_client(client)
     fake = tmp_path / "fake.mp4"
     fake.write_bytes(b"this is not an mp4 container")
+    headers = csrf_headers(client)
     with fake.open("rb") as handle:
         response = client.post(
             "/api/videos",
             files={"file": ("fake.mp4", handle, "video/mp4")},
+            headers=headers,
         )
     assert response.status_code == 400
     assert "readable" in response.json()["detail"].lower()
@@ -117,12 +130,15 @@ def test_disguised_mp4_is_rejected_and_cleaned_up(upload_root, tmp_path):
 
 
 def test_empty_upload_is_rejected_and_cleaned_up(upload_root, tmp_path):
+    login_client(client)
     empty = tmp_path / "empty.mp4"
     empty.write_bytes(b"")
+    headers = csrf_headers(client)
     with empty.open("rb") as handle:
         response = client.post(
             "/api/videos",
             files={"file": ("empty.mp4", handle, "video/mp4")},
+            headers=headers,
         )
     assert response.status_code == 400
     assert "empty" in response.json()["detail"].lower()
@@ -130,15 +146,18 @@ def test_empty_upload_is_rejected_and_cleaned_up(upload_root, tmp_path):
 
 
 def test_oversized_upload_is_rejected_and_cleaned_up(upload_root, tmp_path, monkeypatch):
+    login_client(client)
     monkeypatch.setattr(settings, "MAX_UPLOAD_BYTES", 64)
     monkeypatch.setattr(settings, "UPLOAD_CHUNK_SIZE", 16)
     source = _write_synthetic_mp4(tmp_path / "large.mp4")
     assert source.stat().st_size > 64
 
+    headers = csrf_headers(client)
     with source.open("rb") as handle:
         response = client.post(
             "/api/videos",
             files={"file": ("large.mp4", handle, "video/mp4")},
+            headers=headers,
         )
     assert response.status_code == 413
     assert "maximum" in response.json()["detail"].lower()
@@ -146,6 +165,8 @@ def test_oversized_upload_is_rejected_and_cleaned_up(upload_root, tmp_path, monk
 
 
 def test_missing_file_field_returns_422(upload_root):
-    response = client.post("/api/videos")
+    login_client(client)
+    headers = csrf_headers(client)
+    response = client.post("/api/videos", headers=headers)
     assert response.status_code == 422
     assert list(upload_root.iterdir()) == []

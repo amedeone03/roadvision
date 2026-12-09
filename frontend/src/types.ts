@@ -50,6 +50,12 @@ export type ArtifactName =
   | 'events.csv'
   | 'metadata.json'
 
+export type SessionResponse = {
+  authenticated: boolean
+  username: string | null
+  csrf_token: string
+}
+
 export type UiPhase =
   | 'idle'
   | 'uploading'
@@ -58,6 +64,8 @@ export type UiPhase =
   | 'running'
   | 'completed'
   | 'failed'
+
+export type AuthPhase = 'checking' | 'anonymous' | 'authenticated'
 
 export class ApiError extends Error {
   status: number
