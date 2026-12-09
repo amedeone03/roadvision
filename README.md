@@ -80,9 +80,9 @@ RoadVision v1.0 is the CLI above. Phase 0 recorded Apple Silicon profiling and t
 
 The proxy numbers are **not** independently validated accuracy. No held-out benchmark accuracy has been established. The full independent evaluation remains incomplete until a second person adjudicates the subset.
 
-## Local API (Milestone 1)
+## Local API
 
-The FastAPI backend is a thin HTTP layer around RoadVision. Milestone 1 only exposes a health check. It does not upload videos or run inference.
+The FastAPI backend is a thin HTTP layer around RoadVision. It does not run inference yet.
 
 ```bash
 python -m uvicorn backend.main:app --reload
@@ -90,6 +90,28 @@ python -m uvicorn backend.main:app --reload
 
 - Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
 - Interactive docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- Upload: `POST /api/videos` (multipart form field `file`, MP4 only)
+
+### Upload a video
+
+1. Start the API with the command above.
+2. Open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+3. Expand `POST /api/videos`, click **Try it out**, choose an `.mp4` file, and execute.
+
+A successful upload returns HTTP 201 with `video_id`, the original `filename`, `size_bytes`, and `status: uploaded`. Files are stored under `data/uploads/<video_id>/video.mp4`. That directory is gitignored. The client filename is never used as a filesystem path.
+
+Optional environment overrides:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ROADVISION_UPLOAD_DIR` | `data/uploads` | Root directory for uploaded videos |
+| `ROADVISION_MAX_UPLOAD_BYTES` | `104857600` (100 MB) | Maximum accepted upload size |
+
+Example:
+
+```bash
+ROADVISION_MAX_UPLOAD_BYTES=52428800 python -m uvicorn backend.main:app --reload
+```
 
 ## Testing
 
@@ -124,7 +146,7 @@ Vehicles outside the usable lane-geometry region remain `UNKNOWN` instead of bei
 | Phases 1.1–1.4, dataset and annotation infrastructure | Frozen dataset in place |
 | Phase 1.5, evaluation engineering | Engineering complete; human adjudication still open |
 | Phase 2, model accuracy improvements | Deferred |
-| Phase 3, web application | In progress — Milestone 1 health API |
+| Phase 3, web application | In progress — Milestone 2 video upload API |
 
 Phase 3 is a local interface around `python -m roadvision run`. It will not change the perception algorithms and will not add a held-out test control. Details are in [Development history](docs/development_history.md).
 
