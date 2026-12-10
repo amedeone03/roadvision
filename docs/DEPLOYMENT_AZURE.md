@@ -1,8 +1,8 @@
 # RoadVision — Azure deployment guide (Milestone 9)
 
-This guide prepares a **secure, low-cost** deployment of the existing Docker Compose stack on a single Microsoft Azure Linux VM. It does **not** redesign the application, introduce Kubernetes, or add paid managed services (AKS, App Service, ACR, managed databases).
+This guide documents a **secure, low-cost** deployment of the existing Docker Compose stack on a single Microsoft Azure Linux VM. It does **not** redesign the application, introduce Kubernetes, or add paid managed services (AKS, App Service, ACR, managed databases).
 
-**Status:** documentation and scripts are ready. Azure resources must **not** be created until you review costs and security and explicitly approve provisioning.
+**Status:** Milestone 9 verified on **`Standard_B2s_v2`** in **Sweden Central** (CPU-only Docker stack, SSH-tunnel access). Prefer **deallocate** between demos. Measured short-clip results: [AZURE_PERFORMANCE.md](AZURE_PERFORMANCE.md). Do not create additional paid resources unless explicitly approved.
 
 Related files:
 
@@ -44,7 +44,7 @@ Optional later:
 
 Azure for Students typically includes:
 
-- **$100 credit** usable within 12 months (your subscription).
+- **$100 credit** usable within 12 months (typical Students offer).
 - Monthly free amounts of selected services for eligible accounts, including up to **750 hours** of certain B-series VMs: commonly **`Standard_B1s`**, **`Standard_B2ats_v2`**, **`Standard_B2pts_v2`**.
 
 Important:
@@ -54,12 +54,13 @@ Important:
 | `Standard_B1s` | 1 GiB | Yes (typical) | **No** — far too small |
 | `Standard_B2ats_v2` | 1 GiB | Yes (typical) | **No** — far too small |
 | `Standard_B2pts_v2` | ~1 GiB (ARM) | Yes (typical) | **No** for this stack as documented (RAM + prefer x64) |
-| `Standard_B2s` / `B2ms` | 4–8 GiB | **No** | **Blocked** for this subscription in allowed EU regions |
-| `Standard_B2as_v2` | 8 GiB | **No** | **Approved size** — uses credit; available in **Sweden Central** |
+| `Standard_B2s` / `B2ms` | 4–8 GiB | **No** | Often blocked by student regional SKU policy |
+| `Standard_B2as_v2` | 8 GiB | **No** | Candidate — may hit `AllocationFailed` capacity errors |
+| `Standard_B2s_v2` | 8 GiB | **No** | **Verified deployed size** — uses credit; Sweden Central |
 
-**Do not assume `Standard_B2as_v2` is free.** It is **not** on the usual student free VM list. Running it consumes your **$100 credit**.
+**Do not assume B-series ≥4 GiB SKUs are free.** They are **not** on the usual student free VM list. Running them consumes **student credit**.
 
-**Region policy (this subscription):** allowed locations are `polandcentral`, `swedencentral`, `italynorth`, `austriaeast`, `norwayeast`. **North Europe is ineligible.** Among allowed regions, only **Sweden Central** currently offers unrestricted ≥4 GiB burstable x64 SKUs suitable for RoadVision. Norway East / Poland / Italy / Austria return `NotAvailableForSubscription` for B2as_v2 and peers.
+**Region policy (Azure for Students, as observed during Milestone 9):** allowed locations included `polandcentral`, `swedencentral`, `italynorth`, `austriaeast`, `norwayeast`. **North Europe was ineligible** for this offer at the time. Among tried regions, **Sweden Central** offered deployable ≥4 GiB burstable x64 SKUs suitable for RoadVision. Confirm live availability with `./deploy/azure/check-sku.sh` — capacity and quotas change.
 
 Offers change; confirm with `./deploy/azure/check-sku.sh` and the portal Create VM size picker.
 
@@ -67,49 +68,49 @@ Offers change; confirm with `./deploy/azure/check-sku.sh` and the portal Create 
 
 ## 3. Recommended VM and cost estimates
 
-### Approved configuration (Milestone 9)
+### Verified configuration (Milestone 9)
 
 | Item | Choice | Why |
 |---|---|---|
-| Subscription | Azure for Students | $100 credit |
-| Region | **Sweden Central** (`swedencentral`) | Only allowed region with deployable ≥4 GiB B-series for this sub |
+| Offer | Azure for Students | Credit-based |
+| Region | **Sweden Central** (`swedencentral`) | Deployable ≥4 GiB B-series during verification |
 | OS | Ubuntu Server 24.04 LTS x64 | Matches scripts |
-| Size | **`Standard_B2as_v2` (2 vCPU, 8 GiB, AMD)** | Portal-selectable; enough RAM for Compose + CPU YOLO demos |
+| Size | **`Standard_B2s_v2` (2 vCPU, 8 GiB)** | Successfully provisioned after `B2as_v2` capacity failures |
 | Availability | **No zone pinning** | Avoids hiding SKUs behind zone capacity |
-| Azure Spot | **Disabled** | Stable demos; Spot needs separate approval |
-| OS disk | **64 GiB Standard SSD (E6-class)** | Images + Docker layers + volumes |
-| Public IP | Standard IPv4 | Required for SSH; keep NSG locked |
+| Azure Spot | **Disabled** | Stable demos |
+| OS disk | **~64 GiB Standard SSD** | Images + Docker layers + volumes |
+| Public IP | Standard static IPv4 | SSH only; keep NSG locked |
 | Access | SSH tunnel first | No public app ports |
-| Auth | SSH public key, user `azureuser` | No password auth |
+| Auth | SSH public key | No password SSH |
 
 **8 GiB is workable** for short demos with Compose limits (`docker-compose.azure.yml`) and `ROADVISION_MAX_ACTIVE_JOBS=1`. Keep a swap file (`remote-setup.sh`) as a safety net. Long 1080p jobs may still throttle on B-series CPU credits.
 
-Cheaper 4 GiB alternatives (`B2als_v2` / `B2ls_v2`) exist in Sweden Central but are **not** the approved size — tighter OOM risk.
+`Standard_B2as_v2` remains a capacity fallback to try if `B2s_v2` is unavailable; both are credit-consuming SKUs. Cheaper 4 GiB alternatives have tighter OOM risk and were not the verified size.
 
 ### Approximate retail costs (Sweden Central, Linux, USD)
 
-Assumptions: 730 hours ≈ 1 month. **Excludes tax.** Confirm in Review + create for your subscription.
+Assumptions: 730 hours ≈ 1 month. **Excludes tax.** Confirm in Review + create for your offer.
 
 | Resource | Unit estimate | 24/7 month | Demo-only note |
 |---|---:|---:|---|
-| `Standard_B2as_v2` compute | ~$0.0778 / hour (~$56.79 / mo) | ~$57 | **$0 when deallocated** |
-| 64 GiB Standard SSD OS disk (E6) | ~$4.80 / mo | ~$4.80 | **Still bills while deallocated** |
-| Standard public IPv4 | ~$0.005 / hour (~$3.65 / mo) if kept | ~$3.65 | Often **still bills** when VM is deallocated |
-| Egress | first ~100 GB/mo often free (general Azure); verify student offer | variable | Keep demos small |
+| `Standard_B2s_v2` / similar B-series 8 GiB compute | on the order of ~$0.07–0.08 / hour | ~$50–60 | **$0 when deallocated** |
+| ~64 GiB Standard SSD OS disk | ~$5 / mo | ~$5 | **Still bills while deallocated** |
+| Standard public IPv4 | ~$3–4 / mo if kept | ~$3–4 | Often **still bills** when VM is deallocated |
+| Egress | offer-dependent | variable | Keep demos small |
 
-**Illustrative totals (B2as_v2 + disk + public IP):**
+**Illustrative totals (8 GiB B-series + disk + public IP):**
 
-| Pattern | Rough monthly | ~days on $100 |
-|---|---:|---:|
-| VM **running 24/7** | ~$65 | ~46 days |
-| VM **deallocated**, disk+IP kept | ~$8–9 | months of idle |
-| **4 h/day** compute + disk+IP | ~$18 | many months |
+| Pattern | Rough monthly |
+|---|---:|
+| VM **running 24/7** | ~$60–70 |
+| VM **deallocated**, disk+IP kept | ~$8–9 |
+| **Few hours/day** compute + disk+IP | much lower compute share |
 
-Prefer **deallocate between demos**. Continuous 24/7 exhausts ~$100 in about **1.5 months**.
+Prefer **deallocate between demos**. Continuous 24/7 exhausts a $100 credit in on the order of **1–2 months**.
 
-### B-series CPU credits (`Basv2`)
+### B-series CPU credits
 
-`Standard_B2as_v2` is **burstable** (40% baseline). Credits accumulate below baseline and spend above it; at zero credits the VM throttles to ~40% until credits refill. Expect:
+`Standard_B2s_v2` (and peers such as `B2as_v2`) are **burstable** (~40% baseline). Credits accumulate below baseline and spend above it; at zero credits the VM throttles until credits refill. Expect:
 
 - Short YOLO demos usually fine while credits remain.
 - Sustained full-CPU inference slows after the bank drains.
@@ -150,7 +151,7 @@ chmod +x deploy/azure/*.sh
 ./deploy/azure/check-sku.sh
 ```
 
-Confirm `Standard_B2as_v2` prints **OK** in **Sweden Central**. Do not proceed on Norway East / North Europe for this size.
+Confirm `Standard_B2s_v2` (or your chosen 8 GiB fallback) prints **OK** in **Sweden Central**. Re-check other regions only if Sweden Central has no capacity.
 
 ### 2. Portal alternative (same resources)
 
@@ -159,7 +160,7 @@ If you prefer the portal:
 1. Create resource group `roadvision-rg` in **Sweden Central** (not North Europe — ineligible; not Norway East — SKU blocked).
 2. Create VM `roadvision-vm`:
    - Image: Ubuntu Server 24.04 LTS x64
-   - Size: `Standard_B2as_v2`
+   - Size: `Standard_B2s_v2` (verified) or another 8 GiB B-series SKU if capacity requires it
    - Availability: **No infrastructure redundancy** (no zone pin)
    - Azure Spot: **No**
    - Authentication: **SSH public key**, user `azureuser`
@@ -182,7 +183,7 @@ The script **refuses** to run without approval:
 ROADVISION_AZURE_APPROVE=YES \
   AZURE_SSH_CIDR='YOUR.PUBLIC.IP/32' \
   ./deploy/azure/provision-vm.sh
-# Defaults: swedencentral + Standard_B2as_v2
+# Prefer: swedencentral + Standard_B2s_v2 (override AZURE_VM_SIZE if needed)
 ```
 
 ### 4. Cost Management budget alerts
@@ -371,7 +372,7 @@ After a project ends:
 | `NotAvailableForSubscription` | Student SKU restriction | Try listed free SKUs (too small) or another size/region; check quota |
 | API restart: Argon2 hash error | Compose hash interpolation | Use `env_file`; single-quoted `$argon2id$…`; no `$$` |
 | CSRF / login failures | Wrong `TRUSTED_ORIGINS` | Match exact browser origin (tunnel vs HTTPS) |
-| OOM / worker killed | Memory pressure / large video | Swap, shorter video; confirm B2as_v2 (8 GiB) |
+| OOM / worker killed | Memory pressure / large video | Swap, shorter video; confirm 8 GiB SKU |
 | Extremely slow inference | B-series credit exhaustion | Shorter jobs; idle/deallocate; accept throttle |
 | Cannot reach UI publicly | By design | Use SSH tunnel or configure Caddy + NSG 443 |
 | Charges while “stopped” | Guest shutdown ≠ deallocate; disk/IP remain | Use Azure deallocate; delete IP if unused |

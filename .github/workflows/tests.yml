@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  python:
+    name: Python tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -33,3 +34,34 @@ jobs:
 
       - name: Run tests
         run: python -m pytest tests -q
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm test
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build
