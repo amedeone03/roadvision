@@ -2,6 +2,8 @@
 
 This document describes the v2 web application architecture. Perception algorithms still run through the existing `python -m roadvision run` CLI; the web stack orchestrates jobs around that CLI.
 
+Recruiter-friendly static diagram: [`assets/portfolio/architecture-overview.svg`](../assets/portfolio/architecture-overview.svg).
+
 ## High-level diagram
 
 ```mermaid

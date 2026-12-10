@@ -1,6 +1,6 @@
-# RoadVision v2.0.0 (draft)
+# RoadVision v2.0.0
 
-Draft release notes for tag `v2.0.0`. **Not published yet.**
+Release notes for tag `v2.0.0`. Prefer the paste-ready GitHub body in [GITHUB_RELEASE_v2.0.0.md](GITHUB_RELEASE_v2.0.0.md).
 
 ## Summary
 
@@ -26,13 +26,13 @@ RoadVision expands from the v1.0 CLI into an authenticated web application with 
 ### Packaging and cloud
 
 - Docker Compose services: `frontend`, `api`, `worker` with persistent volumes
-- Azure Linux VM deployment guide and scripts; Milestone 9 verification on `Standard_B2s_v2` (Sweden Central, CPU-only)
+- Azure Linux VM verification on `Standard_B2s_v2` (Sweden Central, CPU-only)
 - Measured short-clip Azure performance documented in `docs/AZURE_PERFORMANCE.md`
 
-### Documentation and portfolio polish
+### Documentation and portfolio presentation
 
-- Rewritten README, architecture diagram (Mermaid), demo checklist, evaluation status, portfolio CV notes, and release checklist
-- Clear separation between operational tests and unfinished scientific evaluation
+- README with real UI screenshots and walkthrough video under `assets/portfolio/`
+- Architecture diagrams (Mermaid + SVG), evaluation status, portfolio CV kit, release notes
 
 ## Explicitly not claimed
 
@@ -47,8 +47,3 @@ RoadVision expands from the v1.0 CLI into an authenticated web application with 
 - v2 requires admin env vars (`ROADVISION_ADMIN_USERNAME`, `ROADVISION_ADMIN_PASSWORD_HASH`, `ROADVISION_SESSION_SECRET`) before the API starts
 - New jobs need FFmpeg on the worker image/host for `playback.mp4`
 - Legacy completed jobs without playback can use `python -m backend.package_playback <JOB_ID>`
-
-## Verification snapshot
-
-- Python tests, frontend tests/typecheck/build, and Compose config validation expected green before publish (see `docs/RELEASE_CHECKLIST.md`)
-- Azure E2E (auth, job completion, artifacts, Range 206, browser seek) verified in Milestone 9; VM should remain deallocated when idle

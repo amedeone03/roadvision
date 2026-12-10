@@ -1,44 +1,53 @@
 # Release checklist — RoadVision v2.0.0
 
-Do **not** create the Git tag or GitHub release until this list is reviewed and approved.
+## Current state
 
-## Pre-release verification
+- [x] Tag `v2.0.0` exists on GitHub (do **not** move, delete, or recreate it)
+- [ ] GitHub **Release** object published with notes/assets (verify on the Releases page)
+- [ ] Portfolio media PR (`docs/portfolio-media`) reviewed and merged if you want screenshots on `main`
 
-- [ ] Branch `docs/portfolio-release-v2` reviewed and merged to `main` via PR
-- [ ] `python -m pytest tests -q` passes
-- [ ] `cd frontend && npm test && npm run typecheck && npm run build` passes
-- [ ] `docker compose config` validates
-- [ ] `docker compose -f docker-compose.yml -f docker-compose.azure.yml config` validates
-- [ ] No `.env`, private keys, plaintext passwords, or private videos staged
-- [ ] README links resolve; Demo section only references media that exist in Git (or release assets)
-- [ ] Evaluation wording still separates proxy metrics from verified accuracy
-- [ ] Azure VM left **deallocated** unless a live demo is intentionally scheduled
+## Verification before publishing notes/media
 
-## Draft tag / release
+- [ ] `python -m pytest tests -q`
+- [ ] `cd frontend && npm test && npm run typecheck && npm run build`
+- [ ] `docker compose config`
+- [ ] README image/link paths resolve (`assets/portfolio/…`)
+- [ ] No `.env`, keys, plaintext passwords, or private videos staged
+- [ ] Azure VM **deallocated**
 
-Suggested tag: `v2.0.0`  
-Suggested title: `RoadVision v2.0.0 — Web application, security, and Azure deployment`
+## Publish GitHub Release for the existing tag
 
-Use the body in [CHANGELOG_v2.0.0.md](CHANGELOG_v2.0.0.md).
-
-Commands (run only after explicit approval):
+Suggested title: `RoadVision v2.0.0 — Web app, security, Docker, and Azure verification`  
+Notes file: [GITHUB_RELEASE_v2.0.0.md](GITHUB_RELEASE_v2.0.0.md)
 
 ```bash
-git checkout main
-git pull
-git tag -a v2.0.0 -m "RoadVision v2.0.0"
-git push origin v2.0.0
-gh release create v2.0.0 --title "RoadVision v2.0.0 — Web application, security, and Azure deployment" --notes-file docs/CHANGELOG_v2.0.0.md
+# Only after approval — attaches a Release to the EXISTING tag
+gh release create v2.0.0 \
+  --title "RoadVision v2.0.0 — Web app, security, Docker, and Azure verification" \
+  --notes-file docs/GITHUB_RELEASE_v2.0.0.md \
+  assets/portfolio/demo-walkthrough.mp4
 ```
 
-## Optional release assets
+If GitHub already has a Release for `v2.0.0`, **do not overwrite blindly** — edit notes in the UI or `gh release edit v2.0.0`.
 
-- Sanitized demo MP4 or additional PNGs from [DEMO.md](DEMO.md)
+Never run `git tag -f v2.0.0` or delete the tag.
+
+## Optional Release assets
+
+- `assets/portfolio/demo-walkthrough.mp4`
+- Selected PNGs from `assets/portfolio/`
 - Do not attach `.env`, SSH keys, or evaluation raw video
 
-## Post-release
+## Repository settings (manual in GitHub UI)
 
-- [ ] Confirm GitHub Actions badge is green on `main`
-- [ ] Confirm `v1.0.0` remains available for history
-- [ ] Update LinkedIn/CV links to README + [PORTFOLIO.md](PORTFOLIO.md)
-- [ ] Keep Azure resources deallocated; delete RG only if permanently retiring the demo
+- About description: see [PORTFOLIO.md](PORTFOLIO.md)
+- Topics: `computer-vision`, `yolo`, `fastapi`, `react`, `docker`, `mlops`, `azure`, `typescript`, `pytorch`, `portfolio`
+- Homepage URL: repository README or docs site if you add one
+- Pin the repository on your profile if desired
+
+## Post-publish
+
+- [ ] Confirm Actions badge green on `main`
+- [ ] Confirm `v1.0.0` still listed
+- [ ] Update CV/LinkedIn links
+- [ ] Keep Azure deallocated

@@ -1,211 +1,154 @@
 # RoadVision
 
 [![Tests](https://github.com/amedeone03/roadvision/actions/workflows/tests.yml/badge.svg)](https://github.com/amedeone03/roadvision/actions/workflows/tests.yml)
+[![Version](https://img.shields.io/github/v/tag/amedeone03/roadvision?label=version&sort=semver)](https://github.com/amedeone03/roadvision/releases/tag/v2.0.0)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
-**RoadVision** is an experimental dashcam video analysis stack. It runs object detection, multi-object tracking, classical lane association, and image-space approach-evidence episodes in a single pass, then exposes the results through a CLI and an authenticated web application.
+**Experimental dashcam video analysis** — detect and track road users, associate them with classical lane geometry, and record image-space approach-evidence episodes in a single pass. Results ship through a CLI and an authenticated web app with H.264 playback.
 
-It is a portfolio system for ML engineering and MLOps practice: FastAPI job orchestration, a background worker, Docker Compose, CI, and a verified Azure VM deployment. It is **not** a collision-warning product, not safety-certified ADAS, and not a source of physical time-to-collision.
+Portfolio stack for **ML Engineering / Data Engineering / MLOps / Applied AI**: FastAPI jobs, background worker, Docker Compose, CI, and a verified Azure Linux VM deployment.
 
-## Demo
+> Not a collision-warning product. Not safety-certified ADAS. Not physical time-to-collision.
 
-![RoadVision demonstration](assets/demo.gif)
+<p align="center">
+  <img src="assets/portfolio/04-annotated-playback.png" alt="RoadVision annotated playback results" width="920" />
+</p>
 
-Yellow is `IN_LANE`, green is `OUT_LANE`, and gray is `UNKNOWN`. Approach text on a box is experimental image-space evidence, not distance or a warning.
+<p align="center">
+  <a href="assets/portfolio/demo-walkthrough.mp4"><strong>Watch the 30s product walkthrough</strong></a>
+  ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a>
+  ·
+  <a href="#quick-start-docker">Quick start</a>
+  ·
+  <a href="#verified-engineering-results">Results</a>
+  ·
+  <a href="docs/EVALUATION_STATUS.md">Limitations</a>
+  ·
+  <a href="docs/PORTFOLIO.md">CV notes</a>
+</p>
 
-Screenshot and recording guidance: [docs/DEMO.md](docs/DEMO.md). Existing media lives in `assets/` (`demo.gif`, `architecture.svg`, `limitations.png`).
+**Stack:** Python · PyTorch · YOLO11n · ByteTrack · FastAPI · SQLite · React · Docker Compose · Azure VM (CPU)
 
-## Capabilities
+## Product demo
+
+Real UI captures from the local Docker stack (password never shown):
+
+| Login | Upload | Processing |
+|---|---|---|
+| ![Login](assets/portfolio/01-login.png) | ![Upload](assets/portfolio/02-upload-dashboard.png) | ![Processing](assets/portfolio/03-processing.png) |
+
+| Annotated playback | Summary | Downloads |
+|---|---|---|
+| ![Playback](assets/portfolio/04-annotated-playback.png) | ![Summary](assets/portfolio/05-summary-metrics.png) | ![Downloads](assets/portfolio/06-downloads.png) |
+
+- Walkthrough video: [`assets/portfolio/demo-walkthrough.mp4`](assets/portfolio/demo-walkthrough.mp4) (~30s, H.264)
+- Capture notes: [docs/DEMO.md](docs/DEMO.md)
+- Legacy CLI GIF (still valid): [assets/demo.gif](assets/demo.gif)
+
+## What it does
 
 - **Detection** — pretrained YOLO11n (person, bicycle, car, motorcycle, bus, truck)
-- **Tracking** — Ultralytics ByteTrack (`configs/bytetrack_threshold.yaml`)
-- **Lane analysis** — classical geometry with temporal filtering; labels `IN_LANE` / `OUT_LANE` / `UNKNOWN`
-- **Approach-evidence episodes** — image-space scale-growth patterns (not validated collision or near-miss labels)
-- **CLI** — `python -m roadvision run` writes `annotated.mp4`, `observations.csv`, `events.csv`, `metadata.json`
-- **Web app** — authenticated upload → async job → H.264 browser playback and artifact downloads
-- **Ops** — Docker Compose, worker locking/timeouts, quotas, Azure Linux VM deployment via SSH tunnel
+- **Tracking** — Ultralytics ByteTrack
+- **Lane analysis** — classical geometry → `IN_LANE` / `OUT_LANE` / `UNKNOWN`
+- **Approach-evidence episodes** — image-space scale-growth patterns (experimental)
+- **Outputs** — `annotated.mp4`, `observations.csv`, `events.csv`, `metadata.json`, plus browser `playback.mp4`
+- **Web app** — admin login → upload → async job → seekable playback → downloads
+- **Ops** — Compose (`frontend` / `api` / `worker`), auth/CSRF/quotas, Azure SSH-tunnel deploy
 
-YOLO11n and ByteTrack are upstream components. RoadVision’s original work is the lane path, association and evidence rules, job API/worker packaging, and deployment hardening.
+## Architecture
 
-## System architecture
+<p align="center">
+  <img src="assets/portfolio/architecture-overview.svg" alt="RoadVision architecture overview" width="920" />
+</p>
 
 ```mermaid
 flowchart LR
-  Browser["User browser"] -->|HTTPS or SSH tunnel| Nginx["Nginx + React frontend"]
-  Nginx -->|/api /health| API["FastAPI API"]
-  API -->|"sync: auth, upload, job CRUD, Range streaming"| SQLite[(SQLite jobs + sessions)]
-  API --> Uploads[(uploads volume)]
-  API --> Jobs[(jobs volume)]
-  Worker["Background worker"] -->|"async claim + lock"| SQLite
-  Worker --> Uploads
-  Worker --> CLI["RoadVision inference CLI"]
-  CLI --> Jobs
-  Worker --> FFmpeg["FFmpeg H.264 packaging"]
-  FFmpeg --> Jobs
-  Nginx -.->|"authenticated playback / downloads"| Jobs
-
-  subgraph Docker["Docker Compose services"]
-    Nginx
-    API
-    Worker
-  end
+  B[Browser] --> N[Nginx + React]
+  N --> A[FastAPI]
+  A --> Q[(SQLite jobs)]
+  A --> U[(uploads)]
+  W[CPU worker] --> Q
+  W --> C[YOLO11n + ByteTrack + lane]
+  C --> J[(jobs artifacts)]
+  W --> F[FFmpeg H.264]
+  F --> J
+  N -.->|auth Range / downloads| J
 ```
 
-Synchronous path: browser → Nginx → FastAPI (auth, CSRF, upload, job status, artifact Range/download).  
-Asynchronous path: worker claims a queued job, runs RoadVision inference on CPU (in Docker), packages `playback.mp4`, then the API streams results. The React UI never runs YOLO.
+Sync path: browser → API (auth, upload, status, Range streaming).  
+Async path: worker claims jobs, runs inference on CPU, packages playback. The React UI does **not** run YOLO.
 
-Persistent Compose volumes: `uploads_data`, `api_data` (SQLite + lock), `jobs_data`, `models_data`. Full diagram and boundaries: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Technology stack
-
-| Layer | Choices |
-|---|---|
-| Perception | PyTorch, Ultralytics YOLO11n, ByteTrack, OpenCV |
-| Application | Python 3.12, FastAPI, SQLite, FFmpeg |
-| Frontend | React, TypeScript, Vite, Nginx |
-| Packaging | Docker Compose (api, worker, frontend) |
-| Cloud | Azure Linux VM (`Standard_B2s_v2`), SSH-tunnel access |
-| Quality | pytest, Vitest, GitHub Actions |
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start (Docker)
-
-Prerequisites: Docker Engine with Compose v2.
 
 ```bash
 cp .env.example .env
 # Set ROADVISION_ADMIN_USERNAME, ROADVISION_ADMIN_PASSWORD_HASH, ROADVISION_SESSION_SECRET
-# Hash a password: python -m backend.hash_password
+# python -m backend.hash_password
 docker compose up --build
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and sign in. The stack binds the UI to localhost only.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080) (localhost-only). Azure guide: [docs/DEPLOYMENT_AZURE.md](docs/DEPLOYMENT_AZURE.md).
 
-| Service | Role |
+## Verified engineering results
+
+Operational verification — **not** a scientific accuracy benchmark.
+
+| Check | Result |
 |---|---|
-| `frontend` | Nginx serves the React build; proxies `/api/` and `/health` |
-| `api` | FastAPI uploads/jobs/artifacts; does **not** load YOLO |
-| `worker` | CPU inference + FFmpeg packaging |
+| Python tests (Milestone 10) | **392 passed** |
+| Frontend tests | **9 passed** |
+| Packaging | Docker Compose · 3 services |
+| Cloud deploy | Azure Linux x64 · `Standard_B2s_v2` · CPU-only YOLO11n |
 
-```bash
-docker compose ps
-docker compose logs -f worker
-docker compose down          # keep volumes
-docker compose down -v       # delete volumes
-```
+**One measured Azure short-video run** (not real-time, not a statistical benchmark):
 
-CLI-only and three-terminal local workflows: see [Installation details](#installation-cli-and-local-dev) below. Azure: [docs/DEPLOYMENT_AZURE.md](docs/DEPLOYMENT_AZURE.md).
+| Workload | Measurement |
+|---|---|
+| 180 frames · 1920×1080 · 29.97 fps (~6.006 s) | Analysis **25.79 s** (**6.98 fps**) |
+| Upload → completed (incl. packaging) | **~46 s** wall clock |
+| Worker memory / job size | **~929 MiB** / **~20 MiB** |
+| Playback | H.264/yuv420p · HTTP **206** Range · browser seek OK |
 
-## Processing workflow
+Source: [docs/AZURE_PERFORMANCE.md](docs/AZURE_PERFORMANCE.md).
 
-1. Authenticate (HttpOnly session + CSRF).
-2. Upload an MP4 (`POST /api/videos`).
-3. Create a job (`POST /api/jobs` → `queued`).
-4. Worker claims the job (`running`), runs `python -m roadvision run`, then packages H.264 `playback.mp4`.
-5. Job becomes `completed` only after packaging succeeds.
-6. UI plays `playback.mp4` (HTTP Range / 206) and offers downloads of the four analysis artifacts.
-
-Job states: `queued` → `running` → `completed` | `failed`.
+Lane labels and approach-evidence episodes remain **experimental**. They are **not** validated collision warnings, near-miss detections, or physical TTC. Evaluation status: [docs/EVALUATION_STATUS.md](docs/EVALUATION_STATUS.md).
 
 ## Engineering decisions
 
-- **Single-pass pipeline** — one detector/tracker pass; lane and evidence run on that stream.
-- **API/worker split** — the API stays responsive; inference runs in an isolated worker process with flock-based single-worker locking, crash recovery for interrupted `running` jobs, and per-job timeouts.
-- **Playback packaging** — OpenCV `annotated.mp4` is kept for analysis; FFmpeg produces browser-seekable H.264/yuv420p `playback.mp4`.
-- **Private demo auth** — one Argon2id admin, SQLite sessions, CSRF Origin allow-list, login rate limits, upload/job/storage quotas. Not multi-tenant SaaS.
-- **Compose + Azure VM** — reuse the same three services on a student-tier VM; no Kubernetes, no managed GPU, no public app ports by default (SSH tunnel first).
+- API/worker split with flock locking, timeouts, and interrupted-job recovery
+- Separate FFmpeg `playback.mp4` for browser seeking vs OpenCV `annotated.mp4`
+- Private single-admin auth (Argon2id, CSRF, rate limits, quotas) — not multi-tenant SaaS
+- Same Compose stack on Azure; SSH tunnel first; deallocate between demos
 
-## Testing and performance
+## CLI and local development
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -m roadvision run --input path/to/video.mp4 --output runs/demo --max-frames 100
+```
+
+Default device is `mps` (pass `--device cpu` or `cuda` as needed). Env templates: [`.env.example`](.env.example), Azure: [`.env.azure.example`](.env.azure.example).
 
 ```bash
 python -m pytest tests -q
 cd frontend && npm test && npm run typecheck && npm run build
-docker compose config
 ```
 
-CI on `main` / PRs runs the Python suite on Ubuntu + Python 3.12. Tests assert implemented behaviour; they do **not** certify driving performance.
-
-### Verified Azure measurement (one short clip)
-
-Measured on **Azure `Standard_B2s_v2`**, Ubuntu 24.04 x64, **CPU-only** YOLO11n/PyTorch (Milestone 9). This is **one run**, not a statistical benchmark, and **not** real-time inference.
-
-| Item | Value |
-|---|---|
-| Input | 180 frames, 1920×1080, 29.97 fps (~6.006 s) |
-| Analysis (`timing.elapsed_seconds`) | 25.79 s |
-| Effective analysis throughput | 6.98 fps |
-| Upload → completed (incl. packaging) | ~46 s |
-| Worker memory (observed) | ~929 MiB |
-| Job output size | ~20 MiB |
-| Playback | H.264 / yuv420p; HTTP 206 Range; browser play/seek OK |
-
-Details: [docs/AZURE_PERFORMANCE.md](docs/AZURE_PERFORMANCE.md). Local Apple Silicon profiling remains in [docs/performance_baseline.md](docs/performance_baseline.md).
-
-## Azure deployment
-
-The Compose stack was deployed and verified on a Sweden Central Linux VM (`Standard_B2s_v2`), accessed through an SSH tunnel. Prefer **deallocate** between demos so compute stops billing; OS disk and static public IP can still incur small charges.
-
-Guide: [docs/DEPLOYMENT_AZURE.md](docs/DEPLOYMENT_AZURE.md). Do not expose the HTTP-only authenticated UI on the public internet without TLS and further review.
-
-## Evaluation status
-
-- Frozen independent evaluation dataset preparation, annotation/QC tooling, and metric infrastructure exist under `evaluation/`.
-- **Independent annotation/adjudication was not fully completed.**
-- **No verified held-out detection/tracking accuracy is established.**
-- Development proxy metrics (including any mAP/IDF1/HOTA-style tables in evaluation notes) are **model-assisted** and must **not** be reported as verified model performance.
-
-Approach-evidence episodes are **not** validated collision warnings, near-miss detections, or physical TTC estimates. See [docs/EVALUATION_STATUS.md](docs/EVALUATION_STATUS.md).
-
-## Limitations and responsible use
-
-![RoadVision lane-association limitation](assets/limitations.png)
-
-- Lane coverage is limited; `UNKNOWN` is common under dashes, occlusion, or weak geometry.
-- Tracker IDs can fragment; a repeated id is not proof of one physical object.
-- Image-space expansion does not prove that a vehicle is approaching.
-- Single-worker, single-admin, single-host demo — not production multi-tenant scale.
-- Do not use RoadVision for driving-safety decisions.
-
-## Repository structure
+## Repository map
 
 | Path | Contents |
 |---|---|
-| `roadvision/` | CLI application |
-| `backend/` | FastAPI API, worker, packaging, auth helpers |
-| `frontend/` | React + TypeScript UI |
-| `src/` | Lane, association, and motion algorithms |
-| `configs/` | Runtime and tracker settings |
-| `docker/`, `docker-compose*.yml` | Container images and Compose |
-| `deploy/azure/` | Gated Azure VM scripts |
-| `docs/` | Architecture, Azure, evaluation, demo, portfolio, release |
-| `evaluation/` | Protocols, manifests, metric tooling |
-| `tests/` | Automated tests |
-| `data/`, `runs/` | Local media and outputs (gitignored) |
-
-Portfolio summary for CVs: [docs/PORTFOLIO.md](docs/PORTFOLIO.md). Release checklist: [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). History: [docs/development_history.md](docs/development_history.md).
-
-## Installation (CLI and local dev)
-
-Tested with Python 3.12. From the repository root:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python -c "from ultralytics import YOLO; YOLO('yolo11n.pt')"
-python -m roadvision run --input path/to/video.mp4 --output runs/demo --max-frames 100
-```
-
-Default device is `mps`. On machines without Metal, pass `--device cpu` or `--device cuda`. Requested accelerators do not silently fall back to CPU.
-
-Three-terminal web stack (Node.js 20+):
-
-```bash
-python -m uvicorn backend.main:app --reload   # terminal 1
-python -m backend.worker                     # terminal 2
-cd frontend && npm install && npm run dev    # terminal 3 → http://localhost:5173
-```
-
-Interactive API docs are off by default (`ROADVISION_ENABLE_DOCS=true` to enable). Environment variables and security setup are documented in `.env.example` and the Security section of earlier releases; validate with `python -m backend.check_auth_config`.
+| `roadvision/` · `src/` | CLI + perception helpers |
+| `backend/` · `frontend/` | API, worker, React UI |
+| `docker-compose*.yml` · `deploy/azure/` | Local + Azure packaging |
+| `docs/` | Architecture, Azure, evaluation, portfolio, release |
+| `assets/portfolio/` | UI screenshots + walkthrough |
+| `tests/` · `.github/workflows/` | Automated checks |
 
 ## License
 
-Original RoadVision source is licensed under the GNU Affero General Public License, version 3 only ([LICENSE](LICENSE)). Ultralytics / YOLO11n / tracker terms: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+AGPL-3.0-only for original RoadVision source ([LICENSE](LICENSE)). Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
