@@ -13,10 +13,10 @@ Review docs/DEPLOYMENT_AZURE.md (costs + NSG), then re-run only after explicit a
   ROADVISION_AZURE_APPROVE=YES ./deploy/azure/provision-vm.sh
 
 Optional overrides:
-  AZURE_LOCATION=northeurope
+  AZURE_LOCATION=swedencentral
   AZURE_RG=roadvision-rg
   AZURE_VM=roadvision-vm
-  AZURE_VM_SIZE=Standard_B2s
+  AZURE_VM_SIZE=Standard_B2as_v2
   AZURE_ADMIN_USER=azureuser
   AZURE_SSH_CIDR=YOUR.PUBLIC.IP.ADDRESS/32
   AZURE_DISK_SIZE_GB=64
@@ -24,10 +24,10 @@ EOF
   exit 2
 fi
 
-LOCATION="${AZURE_LOCATION:-northeurope}"
+LOCATION="${AZURE_LOCATION:-swedencentral}"
 RG="${AZURE_RG:-roadvision-rg}"
 VM="${AZURE_VM:-roadvision-vm}"
-SIZE="${AZURE_VM_SIZE:-Standard_B2s}"
+SIZE="${AZURE_VM_SIZE:-Standard_B2as_v2}"
 ADMIN_USER="${AZURE_ADMIN_USER:-azureuser}"
 SSH_CIDR="${AZURE_SSH_CIDR:-}"
 DISK_SIZE_GB="${AZURE_DISK_SIZE_GB:-64}"
@@ -50,7 +50,8 @@ fi
 echo "Creating resource group ${RG} in ${LOCATION}..."
 az group create --name "${RG}" --location "${LOCATION}" --output none
 
-echo "Creating VM ${VM} size=${SIZE} (this incurs charges)..."
+echo "Creating VM ${VM} size=${SIZE} (no Spot, no zone pin; this incurs charges)..."
+# Do not pass --zone (avoids availability-zone pinning). Spot is off by default.
 az vm create \
   --resource-group "${RG}" \
   --name "${VM}" \
@@ -97,6 +98,7 @@ echo "VM created."
 echo "  Resource group: ${RG}"
 echo "  VM:             ${VM}"
 echo "  Size:           ${SIZE}"
+echo "  Location:       ${LOCATION}"
 echo "  Public IP:      ${IP}"
 echo "  SSH:            ssh ${ADMIN_USER}@${IP}"
 echo

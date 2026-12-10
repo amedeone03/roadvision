@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # Read-only: list whether preferred VM sizes are available for this subscription
-# in North Europe. Does NOT create resources.
+# in Sweden Central (only allowed student region with suitable ≥4 GiB SKUs).
+# Does NOT create resources.
 set -euo pipefail
 
-LOCATION="${AZURE_LOCATION:-northeurope}"
+LOCATION="${AZURE_LOCATION:-swedencentral}"
 SIZES=(
+  Standard_B2as_v2
+  Standard_B2als_v2
+  Standard_B2ls_v2
+  Standard_B2s_v2
+  Standard_D2as_v5
   Standard_B2s
   Standard_B2ms
-  Standard_B2s_v2
   Standard_B1s
   Standard_B2ats_v2
   Standard_B2pts_v2
@@ -26,20 +31,32 @@ echo "Checking VM size availability in ${LOCATION} (read-only)..."
 echo
 
 for size in "${SIZES[@]}"; do
-  # Suppress errors for missing SKUs; print a compact status line.
-  if az vm list-skus \
+  row="$(az vm list-skus \
       --location "${LOCATION}" \
       --size "${size}" \
       --all \
-      --query "[?name=='${size}'].{name:name,restricted:restrictions}" \
-      -o tsv 2>/dev/null | grep -q .; then
-    echo "PRESENT  ${size}"
+      --query "[?name=='${size}'] | [0].{name:name,restrictions:restrictions}" \
+      -o json 2>/dev/null || true)"
+  if [[ -z "${row}" || "${row}" == "null" ]]; then
+    echo "MISSING  ${size} (not listed for this account/region)"
+    continue
+  fi
+  # Empty restrictions array => deployable for this subscription in this location.
+  restr_count="$(printf '%s' "${row}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d.get("restrictions") or []))' 2>/dev/null || echo "?")"
+  if [[ "${restr_count}" == "0" ]]; then
+    echo "OK       ${size} (no subscription restrictions)"
   else
-    echo "MISSING  ${size} (not listed or not available for this account/region)"
+    reasons="$(printf '%s' "${row}" | python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+print(",".join(sorted({(r.get("reasonCode") or "?") for r in (d.get("restrictions") or [])})))
+' 2>/dev/null || echo "restricted")"
+    echo "BLOCKED  ${size} (${reasons})"
   fi
 done
 
 echo
 echo "Also check portal Create VM → Size for NotAvailableForSubscription."
-echo "Free student compute allowance (typical): B1s, B2ats_v2, B2pts_v2 — not Standard_B2s."
+echo "Approved RoadVision size: Standard_B2as_v2 in swedencentral (uses \$100 student credit)."
+echo "Free student compute allowance (typical): B1s, B2ats_v2, B2pts_v2 — too small for this stack."
 echo "This script does not create any resources."

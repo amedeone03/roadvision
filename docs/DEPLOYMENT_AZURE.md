@@ -54,67 +54,66 @@ Important:
 | `Standard_B1s` | 1 GiB | Yes (typical) | **No** — far too small |
 | `Standard_B2ats_v2` | 1 GiB | Yes (typical) | **No** — far too small |
 | `Standard_B2pts_v2` | ~1 GiB (ARM) | Yes (typical) | **No** for this stack as documented (RAM + prefer x64) |
-| `Standard_B2s` | 4 GiB | **No** | **Minimum candidate** — **uses credit** |
-| `Standard_B2ms` / `B2s_v2` | 8 GiB | **No** | Safer RAM — roughly **2×** B2s compute cost |
+| `Standard_B2s` / `B2ms` | 4–8 GiB | **No** | **Blocked** for this subscription in allowed EU regions |
+| `Standard_B2as_v2` | 8 GiB | **No** | **Approved size** — uses credit; available in **Sweden Central** |
 
-**Do not assume `Standard_B2s` is free.** It is **not** on the usual student free VM list. Running it consumes your **$100 credit**. Availability can still return `NotAvailableForSubscription` by region/quota — check before create.
+**Do not assume `Standard_B2as_v2` is free.** It is **not** on the usual student free VM list. Running it consumes your **$100 credit**.
 
-Offers change; confirm in the portal: **Azure for Students → Free services** and the Create VM size picker.
+**Region policy (this subscription):** allowed locations are `polandcentral`, `swedencentral`, `italynorth`, `austriaeast`, `norwayeast`. **North Europe is ineligible.** Among allowed regions, only **Sweden Central** currently offers unrestricted ≥4 GiB burstable x64 SKUs suitable for RoadVision. Norway East / Poland / Italy / Austria return `NotAvailableForSubscription` for B2as_v2 and peers.
+
+Offers change; confirm with `./deploy/azure/check-sku.sh` and the portal Create VM size picker.
 
 ---
 
 ## 3. Recommended VM and cost estimates
 
-### Recommendation (lowest viable for occasional demos)
+### Approved configuration (Milestone 9)
 
 | Item | Choice | Why |
 |---|---|---|
-| Region | North Europe | Matches your preference |
+| Subscription | Azure for Students | $100 credit |
+| Region | **Sweden Central** (`swedencentral`) | Only allowed region with deployable ≥4 GiB B-series for this sub |
 | OS | Ubuntu Server 24.04 LTS x64 | Matches scripts |
-| Size | **`Standard_B2s` (2 vCPU, 4 GiB)** | Cheapest SKU that can *possibly* run all three containers + CPU YOLO for short clips |
-| OS disk | **64 GiB Standard SSD (E6-class)** | Avoids large Premium defaults; images + Docker layers + volumes need space |
-| Public IP | Standard SKU | Required for SSH; keep NSG locked |
+| Size | **`Standard_B2as_v2` (2 vCPU, 8 GiB, AMD)** | Portal-selectable; enough RAM for Compose + CPU YOLO demos |
+| Availability | **No zone pinning** | Avoids hiding SKUs behind zone capacity |
+| Azure Spot | **Disabled** | Stable demos; Spot needs separate approval |
+| OS disk | **64 GiB Standard SSD (E6-class)** | Images + Docker layers + volumes |
+| Public IP | Standard IPv4 | Required for SSH; keep NSG locked |
 | Access | SSH tunnel first | No public app ports |
+| Auth | SSH public key, user `azureuser` | No password auth |
 
-**4 GiB is tight.** Expect:
+**8 GiB is workable** for short demos with Compose limits (`docker-compose.azure.yml`) and `ROADVISION_MAX_ACTIVE_JOBS=1`. Keep a swap file (`remote-setup.sh`) as a safety net. Long 1080p jobs may still throttle on B-series CPU credits.
 
-- Need a **2 GiB swap** file (scripted in `remote-setup.sh`).
-- Compose memory caps in `docker-compose.azure.yml`.
-- `ROADVISION_MAX_ACTIVE_JOBS=1`.
-- Short test videos only; long 1080p jobs may OOM or thrash.
+Cheaper 4 GiB alternatives (`B2als_v2` / `B2ls_v2`) exist in Sweden Central but are **not** the approved size — tighter OOM risk.
 
-If demos fail under memory pressure, step up to **`Standard_B2ms` (8 GiB)** — safer, roughly double compute cost.
+### Approximate retail costs (Sweden Central, Linux, USD)
 
-### Approximate retail costs (North Europe, Linux, USD, ~2026 list prices)
-
-Assumptions: 730 hours ≈ 1 month. **Excludes tax.** Confirm in Azure Pricing Calculator / Cost Analysis for your subscription.
+Assumptions: 730 hours ≈ 1 month. **Excludes tax.** Confirm in Review + create for your subscription.
 
 | Resource | Unit estimate | 24/7 month | Demo-only note |
 |---|---:|---:|---|
-| `Standard_B2s` compute | ~$0.045 / hour (~$33 / mo) | ~$33 | **$0 when deallocated** |
-| `Standard_B2ms` compute | ~$0.091 / hour (~$66 / mo) | ~$66 | **$0 when deallocated** |
-| 64 GiB Standard SSD OS disk | ~$5–10 / mo (region/tier dependent) | ~$5–10 | **Still bills while deallocated** |
-| Standard public IPv4 | ~$3–4 / mo if kept allocated | ~$3–4 | Often **still bills** when VM is deallocated |
-| Egress | first ~100 GB/mo often free (general Azure); student offers may quote lower free egress — verify | variable | Keep demos small |
+| `Standard_B2as_v2` compute | ~$0.0778 / hour (~$56.79 / mo) | ~$57 | **$0 when deallocated** |
+| 64 GiB Standard SSD OS disk (E6) | ~$4.80 / mo | ~$4.80 | **Still bills while deallocated** |
+| Standard public IPv4 | ~$0.005 / hour (~$3.65 / mo) if kept | ~$3.65 | Often **still bills** when VM is deallocated |
+| Egress | first ~100 GB/mo often free (general Azure); verify student offer | variable | Keep demos small |
 
-**Illustrative totals (B2s + disk + public IP):**
+**Illustrative totals (B2as_v2 + disk + public IP):**
 
-| Pattern | Rough monthly |
-|---|---:|
-| VM **running 24/7** | ~$40–50 (compute + disk + IP) |
-| VM **deallocated**, disk+IP kept | ~$8–15 |
-| **10 demo hours** / month + disk+IP | ~$8–15 + ~$0.45 compute |
+| Pattern | Rough monthly | ~days on $100 |
+|---|---:|---:|
+| VM **running 24/7** | ~$65 | ~46 days |
+| VM **deallocated**, disk+IP kept | ~$8–9 | months of idle |
+| **4 h/day** compute + disk+IP | ~$18 | many months |
 
-With **$100** credit, 24/7 B2s can exhaust the budget in roughly **2–2.5 months**. Prefer **deallocate between demos**.
+Prefer **deallocate between demos**. Continuous 24/7 exhausts ~$100 in about **1.5 months**.
 
-Previously unavailable **`Standard_D2s_v3` (~$78/mo)** is a poor fit for this budget.
+### B-series CPU credits (`Basv2`)
 
-### B-series CPU credits
+`Standard_B2as_v2` is **burstable** (40% baseline). Credits accumulate below baseline and spend above it; at zero credits the VM throttles to ~40% until credits refill. Expect:
 
-B-series VMs are **burstable**. After sustained full-CPU work (YOLO + FFmpeg), **CPU credits deplete** and the VM throttles to a low baseline. Expect:
-
-- First minutes may be fine; long jobs slow dramatically.
-- Prefer short clips for demos; deallocate/idle to rebuild credits when the SKU allows.
+- Short YOLO demos usually fine while credits remain.
+- Sustained full-CPU inference slows after the bank drains.
+- Deallocate/idle between sessions; prefer short clips.
 
 ---
 
@@ -151,23 +150,25 @@ chmod +x deploy/azure/*.sh
 ./deploy/azure/check-sku.sh
 ```
 
-Confirm `Standard_B2s` is present and not subscription-restricted in North Europe. If missing, try another region **only** after re-estimating cost, or consider `Standard_B2ms`.
+Confirm `Standard_B2as_v2` prints **OK** in **Sweden Central**. Do not proceed on Norway East / North Europe for this size.
 
 ### 2. Portal alternative (same resources)
 
 If you prefer the portal:
 
-1. Create resource group `roadvision-rg` in **North Europe**.
+1. Create resource group `roadvision-rg` in **Sweden Central** (not North Europe — ineligible; not Norway East — SKU blocked).
 2. Create VM `roadvision-vm`:
-   - Image: Ubuntu Server 24.04 LTS
-   - Size: `Standard_B2s` (or approved alternative)
-   - Authentication: **SSH public key**
-   - OS disk: 64 GiB **Standard SSD**
+   - Image: Ubuntu Server 24.04 LTS x64
+   - Size: `Standard_B2as_v2`
+   - Availability: **No infrastructure redundancy** (no zone pin)
+   - Azure Spot: **No**
+   - Authentication: **SSH public key**, user `azureuser`
+   - OS disk: 64 GiB **Standard SSD**
    - Public IP: Standard
 3. Networking → NSG inbound:
-   - Allow TCP 22 from `YOUR_IP/32`
+   - Allow TCP 22 from `YOUR_IP/32` (re-verify IP immediately before create)
    - Do **not** allow 80/443/8080 for the tunnel-first setup
-4. Review the portal cost estimate before **Create**.
+4. Open **Review + create**, confirm pricing, then wait for explicit approval before **Create**.
 
 ### 3. CLI provision (gated)
 
@@ -180,8 +181,8 @@ The script **refuses** to run without approval:
 # Only after you explicitly approve the plan in chat / review:
 ROADVISION_AZURE_APPROVE=YES \
   AZURE_SSH_CIDR='YOUR.PUBLIC.IP/32' \
-  AZURE_VM_SIZE=Standard_B2s \
   ./deploy/azure/provision-vm.sh
+# Defaults: swedencentral + Standard_B2as_v2
 ```
 
 ### 4. Cost Management budget alerts
@@ -370,7 +371,7 @@ After a project ends:
 | `NotAvailableForSubscription` | Student SKU restriction | Try listed free SKUs (too small) or another size/region; check quota |
 | API restart: Argon2 hash error | Compose hash interpolation | Use `env_file`; single-quoted `$argon2id$…`; no `$$` |
 | CSRF / login failures | Wrong `TRUSTED_ORIGINS` | Match exact browser origin (tunnel vs HTTPS) |
-| OOM / worker killed | 4 GiB too small | Swap, shorter video, raise to B2ms |
+| OOM / worker killed | Memory pressure / large video | Swap, shorter video; confirm B2as_v2 (8 GiB) |
 | Extremely slow inference | B-series credit exhaustion | Shorter jobs; idle/deallocate; accept throttle |
 | Cannot reach UI publicly | By design | Use SSH tunnel or configure Caddy + NSG 443 |
 | Charges while “stopped” | Guest shutdown ≠ deallocate; disk/IP remain | Use Azure deallocate; delete IP if unused |
