@@ -1,54 +1,56 @@
-# RoadVision — portfolio notes
+# RoadVision — portfolio & CV kit
 
-Target roles: ML Engineering, Data Engineering, Applied AI, MLOps.
+Target roles: **ML Engineer**, **Data Engineer**, **MLOps Engineer**, **Applied AI**.
+
+## Elevator pitch (one line)
+
+RoadVision turns YOLO11n + ByteTrack dashcam analysis into an authenticated async job system with H.264 playback, Docker packaging, CI, and a verified CPU-only Azure deployment — with explicit evaluation boundaries.
+
+## GitHub repository description (about 350 chars max)
+
+```text
+Experimental dashcam ML app: YOLO11n + ByteTrack, lane association, approach-evidence episodes, FastAPI/React jobs, Docker Compose, CI, Azure VM (CPU). Portfolio demo — not validated ADAS.
+```
 
 ## Short project description (2–3 sentences)
 
-RoadVision is an experimental dashcam analysis system that runs YOLO11n detection, ByteTrack tracking, classical lane association, and image-space approach-evidence episodes in a single pass. A FastAPI + React application turns that CLI pipeline into authenticated async jobs with H.264 playback, artifact downloads, Docker Compose packaging, CI, and a verified CPU-only deployment on an Azure Linux VM. The project emphasizes reliable ML application engineering and clear evaluation boundaries rather than unverified accuracy claims.
+RoadVision is an experimental dashcam analysis system that runs object detection, multi-object tracking, classical lane association, and image-space approach-evidence episodes in a single pass. A FastAPI + React application turns that CLI pipeline into authenticated async jobs with browser playback, artifact downloads, Docker Compose packaging, CI, and a verified Azure Linux VM deployment. The project emphasizes reliable ML application engineering and honest evaluation limits rather than unverified accuracy claims.
 
 ## CV bullet points
 
-- Built an end-to-end video ML application: Ultralytics YOLO11n + ByteTrack, classical lane association, and image-space evidence episodes producing `annotated.mp4`, CSVs, and metadata in one pass.
-- Designed a FastAPI/SQLite async job system with a locked background worker, process timeouts, crash recovery, FFmpeg H.264 packaging, authenticated Range streaming, CSRF, rate limits, and storage quotas.
-- Packaged the stack with Docker Compose and verified deployment on Azure `Standard_B2s_v2` (CPU-only): ~25.8 s analysis / ~7 fps on a 6 s 1080p clip, with SSH-tunnel access and deallocate-friendly ops.
+- Built an end-to-end video ML application (YOLO11n, ByteTrack, classical lane association, image-space evidence episodes) producing annotated video, CSVs, and metadata in one pass.
+- Designed a FastAPI/SQLite async job platform with a locked CPU worker, process timeouts, crash recovery, FFmpeg H.264 packaging, authenticated HTTP Range streaming, CSRF, rate limits, and storage quotas.
+- Packaged three Compose services and verified Azure `Standard_B2s_v2` CPU deployment: **25.79 s** analysis / **6.98 fps** on a 180-frame 1080p clip (~46 s end-to-end), with SSH-tunnel access and deallocate-friendly ops.
 
-## Technology stack
+## 30-second interview explanation
 
-Python 3.12, PyTorch, Ultralytics, OpenCV, FastAPI, SQLite, FFmpeg, React, TypeScript, Vite, Nginx, Docker Compose, Azure VMs, pytest, Vitest, GitHub Actions.
+“RoadVision is a portfolio ML system for dashcam video. I wrap YOLO11n and ByteTrack with lane association and experimental approach-evidence logic, then run that CLI from a background worker behind FastAPI so uploads stay responsive. The React UI only talks to the API — it never runs the model. I containerized frontend, API, and worker, added admin auth with CSRF and quotas, and verified the same stack on an Azure B-series VM over an SSH tunnel. The cloud number I quote is one short 1080p clip at about seven frames per second on CPU — not real-time and not a claim of validated driving-safety performance.”
 
-## Architectural decisions worth discussing
+## Three architectural tradeoffs to discuss
 
-- Why split API and worker instead of running inference inside the request path
-- Why flock + SQLite is enough for a single-host portfolio demo (and when it would not be)
-- Why browser playback needs a separate H.264 package from OpenCV output
-- How CSRF + Origin allow-lists interact with SSH tunnels on non-default ports
-- How to document proxy metrics without implying held-out accuracy
+1. **API vs worker** — keep inference out of the request path; accept single-host flock locking instead of Redis/Celery for a portfolio demo.
+2. **Two video artifacts** — keep OpenCV `annotated.mp4` for analysis fidelity; add FFmpeg H.264 `playback.mp4` so browsers can seek (HTTP 206).
+3. **Evaluation honesty** — ship metric tooling and a frozen dataset plan, but refuse to advertise proxy/model-assisted scores as held-out accuracy until adjudication exists.
 
-## Interview topics
+## Verified technologies
 
-- YOLO/ByteTrack integration and class filtering choices
-- Classical lane geometry failure modes (`UNKNOWN`, occlusion, dashes)
-- Difference between image-space scale growth and physical TTC
-- Job state machine, packaging failure behaviour, and cleanup safety
-- Azure for Students constraints: SKU availability, burstable CPU, deallocate vs disk/IP cost
-- Evaluation protocol design vs incomplete adjudication
+Python 3.12 · PyTorch · Ultralytics YOLO11n · ByteTrack · OpenCV · FastAPI · SQLite · FFmpeg · React · TypeScript · Vite · Nginx · Docker Compose · Azure VMs · pytest · Vitest · GitHub Actions
 
-## Key limitations (say these out loud)
+## Key limitations (say these)
 
-- Not a validated ADAS / collision-warning system
-- No verified held-out mAP/IDF1/HOTA to quote as model performance
-- Single-worker, single-admin, CPU-oriented demo on Azure
-- Burstable VM throughput is far from real-time 1080p
+- Not validated ADAS / collision warning
+- No independently verified held-out mAP / IDF1 / HOTA to quote as model performance
+- Single-worker, single-admin, CPU-oriented cloud demo
+- Burstable Azure SKU is far from real-time 1080p
 
 ## Documentation map
 
-| Doc | Why open it |
+| Doc | Use |
 |---|---|
-| [../README.md](../README.md) | Product overview and quick start |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Sync vs async paths |
+| [../README.md](../README.md) | Visual overview + demo |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Sync vs async design |
 | [AZURE_PERFORMANCE.md](AZURE_PERFORMANCE.md) | Measured cloud run |
 | [EVALUATION_STATUS.md](EVALUATION_STATUS.md) | What is / is not verified |
-| [DEPLOYMENT_AZURE.md](DEPLOYMENT_AZURE.md) | Cloud ops |
-| [DEMO.md](DEMO.md) | Demo recording checklist |
-| [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) | v2.0.0 publish steps |
-| [../evaluation/phase_1_5_status.md](../evaluation/phase_1_5_status.md) | Evaluation engineering status |
+| [DEMO.md](DEMO.md) | Media capture notes |
+| [GITHUB_RELEASE_v2.0.0.md](GITHUB_RELEASE_v2.0.0.md) | Release notes draft |
+| [../assets/portfolio/](../assets/portfolio/) | Screenshots + walkthrough |

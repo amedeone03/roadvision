@@ -1,91 +1,49 @@
 # Demo and screenshot guide
 
-Use this checklist to produce portfolio-safe demo media for RoadVision v2. Do **not** invent screenshots or claim features that are not in the UI.
+## Checked-in portfolio media (v2 presentation)
 
-Existing checked-in media:
+Generated on the local Docker stack and stored under [`assets/portfolio/`](../assets/portfolio/):
 
-| File | Use |
+| Asset | Role |
 |---|---|
-| `assets/demo.gif` | Short CLI/annotated-output loop (already in README) |
-| `assets/architecture.svg` | Static architecture graphic |
-| `assets/limitations.png` | Lane `UNKNOWN` limitation example |
+| `01-login.png` … `06-downloads.png` | UI stills |
+| `demo-walkthrough.mp4` | ~30s real browser walkthrough |
+| `architecture-overview.svg` | Architecture graphic for README |
 
-Web UI stills and a screen recording are **not** committed yet. Capture them locally, then place sanitized files under `assets/` (or GitHub release assets) before publishing v2.0.0 if you want them in the README.
+Older assets kept as-is: `assets/demo.gif`, `assets/architecture.svg`, `assets/limitations.png`.
 
-## Privacy and redaction
+### How the walkthrough was captured
 
-Never include:
+1. Local Compose UI on `http://127.0.0.1:18080` (port chosen to avoid unrelated local services on `8080`).
+2. Login screen recorded with **empty** credential fields.
+3. Authenticated steps used a **short-lived signed session cookie** minted inside the API container — the administrator password was **not** typed, displayed, or saved into media.
+4. Upload used the local smoke clip `.smoke/short.mp4` (~3 s, 1080p).
+5. Closing card summarizes the architecture/stack (no Azure portal, no secrets).
 
-- Passwords, session cookies, CSRF tokens, or `.env` contents
-- SSH private keys or Azure credentials
-- Subscription IDs, tenant IDs, or billing account numbers
-- Real full names, faces you are not allowed to publish, license plates, or home addresses
-- Private evaluation videos or held-out dataset frames
-- Absolute machine paths that reveal a personal username (prefer `~/roadvision` or redact)
+### Privacy checklist used
 
-Prefer a short clip you own or a clearly synthetic/demo dashcam segment. Blur plates and faces if needed before recording the UI.
+- [x] No passwords or filled password fields
+- [x] No session cookie values in screenshots/docs
+- [x] No SSH keys, subscription IDs, or Azure portal blades
+- [x] No `.env` contents
+- [x] Disclaimer visible in UI frames
 
-## Screens to capture (still images)
+## Optional longer 60–90s recording (manual)
 
-Capture at ~1440×900 or 1920×1080. Use the Docker UI at `http://127.0.0.1:8080` after `docker compose up`.
+If you want a fuller voiceover demo for LinkedIn/YouTube:
 
-| # | Screen | Notes |
-|---|---|---|
-| 1 | Login | Administrator sign-in card; empty password field; no filled secrets |
-| 2 | Upload / dashboard | Authenticated home with Upload + Processing cards |
-| 3 | Processing | Badge showing Queued or Running; spinner visible; job id OK |
-| 4 | Annotated playback | Results with HTML5 video prominent; avoid sensitive scene content |
-| 5 | Summary + downloads | Metric cards and the four download links |
+1. **0–10 s** — Title + one-line pitch from `docs/PORTFOLIO.md`
+2. **10–20 s** — Login UI (do not show password; cut after username or use OS password manager off-screen)
+3. **20–35 s** — Select MP4 → Upload and Analyze
+4. **35–55 s** — Processing badge / optional sanitized worker logs
+5. **55–80 s** — Play/seek annotated video, show summary + downloads
+6. **80–90 s** — Architecture slide + evaluation disclaimer
 
-Suggested filenames if you add them later:
-
-```text
-assets/demo-login.png
-assets/demo-upload.png
-assets/demo-processing.png
-assets/demo-playback.png
-assets/demo-results.png
-```
-
-Update the README Demo section to reference the new files only after they exist in Git.
-
-## 60–90 second recording structure
-
-Record the browser window only (no desktop notifications).
-
-1. **0–10 s** — Title card or README one-liner: “RoadVision — experimental dashcam analysis (portfolio demo).”
-2. **10–20 s** — Login screen → sign in (type password out of frame or use OS password manager autofill hidden).
-3. **20–35 s** — Select a short MP4 → Upload and Analyze.
-4. **35–55 s** — Processing badge transitions; briefly show worker logs in a second pane *optional* and sanitized.
-5. **55–80 s** — Completed results: play annotated video, scrub/seek once, show episode count, click one download.
-6. **80–90 s** — Closing disclaimer: image-space evidence only; not a collision warning system.
-
-Export as MP4 (H.264) under ~25 MB for GitHub README/release attachment friendliness, or host externally and link from the README.
+Prefer OBS or QuickTime browser-window capture. Keep the export under ~25 MB if attaching to GitHub Releases; otherwise host externally and link from the README.
 
 ## Recommended GitHub placement
 
-| Asset type | Placement |
+| Asset | Placement |
 |---|---|
-| Still PNGs / short GIF | `assets/` in the repository |
-| Longer MP4 demo | GitHub Release `v2.0.0` asset, or compressed GIF in `assets/` |
-| Architecture | Keep Mermaid in docs + optional `assets/architecture.svg` |
-
-## Local recording commands (examples)
-
-```bash
-# Start the private stack
-docker compose up --build
-
-# Optional: prepare a short owned clip (replace with your file)
-ffprobe -hide_banner your_demo_clip.mp4
-```
-
-Use QuickTime, OBS, or `asciinema` only for terminal portions. Prefer OBS browser-window capture for the UI demo.
-
-## Checklist before publishing media
-
-- [ ] No secrets visible in the frame or video description
-- [ ] No Azure portal subscription blades
-- [ ] Disclaimer spoken or on-screen once
-- [ ] Filenames and README links match
-- [ ] Media rights are clear for a public GitHub repo
+| PNGs + short MP4 + SVG | `assets/portfolio/` in git |
+| Longer MP4 | GitHub Release asset for `v2.0.0` (optional) |
