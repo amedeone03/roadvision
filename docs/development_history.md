@@ -55,11 +55,13 @@ Deferred. Thresholds, the detector, and the lane fit stay as they are until a ve
 
 ## Phase 3 — Web application
 
-This is the next development priority. It has not been started.
+Implemented through Milestones 7–10: FastAPI + React authenticated demo, Docker Compose, security hardening, Azure VM verification, and portfolio documentation.
 
-The intended application is a local interface around the existing CLI:
+What shipped:
 
-- Choose a driving video and an output directory, then run the current configuration.
-- Play `annotated.mp4` and inspect observations and evidence events.
-- Keep proxy diagnostics and verified metrics on separate screens.
-- Do not add a control that runs the held-out recordings, and do not change the perception algorithms as part of the interface.
+- Upload an MP4, create an async job, and run the existing `python -m roadvision run` configuration without changing perception algorithms.
+- Play H.264 `playback.mp4` in the browser and download the four analysis artifacts.
+- Keep evaluation proxy metrics and unfinished adjudication documented separately ([EVALUATION_STATUS.md](EVALUATION_STATUS.md)); the UI does not claim verified held-out accuracy.
+- Do not expose a control that runs the held-out evaluation recordings.
+
+Azure measurement notes: [AZURE_PERFORMANCE.md](AZURE_PERFORMANCE.md). Portfolio summary: [PORTFOLIO.md](PORTFOLIO.md).

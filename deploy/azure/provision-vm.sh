@@ -16,7 +16,7 @@ Optional overrides:
   AZURE_LOCATION=swedencentral
   AZURE_RG=roadvision-rg
   AZURE_VM=roadvision-vm
-  AZURE_VM_SIZE=Standard_B2as_v2
+  AZURE_VM_SIZE=Standard_B2s_v2
   AZURE_ADMIN_USER=azureuser
   AZURE_SSH_CIDR=YOUR.PUBLIC.IP.ADDRESS/32
   AZURE_DISK_SIZE_GB=64
@@ -27,7 +27,7 @@ fi
 LOCATION="${AZURE_LOCATION:-swedencentral}"
 RG="${AZURE_RG:-roadvision-rg}"
 VM="${AZURE_VM:-roadvision-vm}"
-SIZE="${AZURE_VM_SIZE:-Standard_B2as_v2}"
+SIZE="${AZURE_VM_SIZE:-Standard_B2s_v2}"
 ADMIN_USER="${AZURE_ADMIN_USER:-azureuser}"
 SSH_CIDR="${AZURE_SSH_CIDR:-}"
 DISK_SIZE_GB="${AZURE_DISK_SIZE_GB:-64}"

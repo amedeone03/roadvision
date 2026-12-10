@@ -282,7 +282,9 @@ export default function App() {
         <header className="hero">
           <p className="eyebrow">RoadVision</p>
           <h1>Experimental dashcam video analysis</h1>
-          <p className="lede">Checking session…</p>
+          <p className="lede" role="status" aria-live="polite">
+            Checking session…
+          </p>
         </header>
       </div>
     )
@@ -295,8 +297,8 @@ export default function App() {
           <p className="eyebrow">RoadVision</p>
           <h1>Experimental dashcam video analysis</h1>
           <p className="lede">
-            Sign in with the administrator account configured for this private
-            demo.
+            Sign in with the configured administrator account for this private
+            portfolio demo.
           </p>
         </header>
         {authError ? (
@@ -312,13 +314,32 @@ export default function App() {
           }}
         />
         <footer className="notice">
-          RoadVision provides experimental image-space analysis. Do not expose
-          this unauthenticated-looking UI publicly without reviewing Milestone 8
-          security limits.
+          Private single-admin demo with session authentication. Prefer SSH
+          tunneling or trusted networks; do not publish this HTTP UI to the open
+          internet without TLS and further review.
         </footer>
       </div>
     )
   }
+
+  const processingHint = (() => {
+    switch (phase) {
+      case 'uploading':
+        return 'Uploading the video to the API…'
+      case 'creating_job':
+        return 'Creating an analysis job…'
+      case 'queued':
+        return 'Waiting for the worker to claim the job…'
+      case 'running':
+        return 'Worker is running detection, tracking, and packaging…'
+      case 'failed':
+        return 'Analysis failed. Review the error below, then try another clip.'
+      case 'completed':
+        return 'Analysis finished. Annotated playback is below.'
+      default:
+        return 'Choose an MP4 to start a job. Only one worker processes jobs on this host.'
+    }
+  })()
 
   return (
     <div className="page">
@@ -336,8 +357,8 @@ export default function App() {
         </div>
         <h1>Experimental dashcam video analysis</h1>
         <p className="lede">
-          Upload an MP4, run the existing RoadVision pipeline, and inspect the
-          annotated video with approach-evidence episode counts.
+          Upload an MP4 to run the RoadVision pipeline asynchronously, then
+          review annotated playback and download the analysis artifacts.
         </p>
       </header>
 
@@ -358,15 +379,18 @@ export default function App() {
               accept=".mp4,video/mp4"
               onChange={onFileChange}
               disabled={busy}
+              aria-describedby="upload-help"
             />
 
             {selectedFile ? (
-              <p className="file-meta" data-testid="selected-file">
+              <p className="file-meta" data-testid="selected-file" id="upload-help">
                 Selected: <strong>{selectedFile.name}</strong> (
                 {formatBytes(selectedFile.size)})
               </p>
             ) : (
-              <p className="file-meta muted">No file selected yet.</p>
+              <p className="file-meta muted" id="upload-help">
+                No file selected yet.
+              </p>
             )}
 
             {validationError ? (
@@ -381,35 +405,37 @@ export default function App() {
           </form>
         </section>
 
-        <section className="card" aria-labelledby="status-title">
+        <section className="card" aria-labelledby="status-title" aria-live="polite">
           <div className="card-header">
             <h2 id="status-title">Processing</h2>
-            <p>Job status updates while the worker is active.</p>
+            <p>{processingHint}</p>
           </div>
 
           <div className="status-row">
             <span className={`badge badge-${phase}`}>{statusLabel(phase)}</span>
-            {busy ? <span className="spinner" aria-hidden="true" /> : null}
+            {busy ? (
+              <span className="spinner" role="status" aria-label="Processing" />
+            ) : null}
           </div>
 
           {job ? (
             <dl className="details">
-              <div>
-                <dt>Created</dt>
-                <dd>{formatTimestamp(job.created_at)}</dd>
-              </div>
-              {job.started_at ? (
-                <div>
-                  <dt>Started</dt>
-                  <dd>{formatTimestamp(job.started_at)}</dd>
-                </div>
-              ) : null}
               {job.finished_at ? (
                 <div>
                   <dt>Finished</dt>
                   <dd>{formatTimestamp(job.finished_at)}</dd>
                 </div>
-              ) : null}
+              ) : job.started_at ? (
+                <div>
+                  <dt>Started</dt>
+                  <dd>{formatTimestamp(job.started_at)}</dd>
+                </div>
+              ) : (
+                <div>
+                  <dt>Created</dt>
+                  <dd>{formatTimestamp(job.created_at)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Job ID</dt>
                 <dd data-testid="job-id">{job.job_id}</dd>

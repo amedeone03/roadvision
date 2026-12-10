@@ -45,7 +45,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
     <section className="card login-card" aria-labelledby="login-title">
       <div className="card-header">
         <h2 id="login-title">Administrator sign-in</h2>
-        <p>Private single-user demo. There is no public registration.</p>
+        <p>Private portfolio demo. There is no public registration.</p>
       </div>
       <form className="login-form" onSubmit={onSubmit}>
         <label htmlFor="login-username">Username</label>

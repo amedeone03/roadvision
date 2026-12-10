@@ -6,10 +6,10 @@ set -euo pipefail
 
 LOCATION="${AZURE_LOCATION:-swedencentral}"
 SIZES=(
+  Standard_B2s_v2
   Standard_B2as_v2
   Standard_B2als_v2
   Standard_B2ls_v2
-  Standard_B2s_v2
   Standard_D2as_v5
   Standard_B2s
   Standard_B2ms
@@ -57,6 +57,7 @@ done
 
 echo
 echo "Also check portal Create VM → Size for NotAvailableForSubscription."
-echo "Approved RoadVision size: Standard_B2as_v2 in swedencentral (uses \$100 student credit)."
+echo "Verified RoadVision size: Standard_B2s_v2 in swedencentral (uses student credit; not free-tier)."
+echo "Fallback to try if capacity fails: Standard_B2as_v2 (same class of cost/RAM)."
 echo "Free student compute allowance (typical): B1s, B2ats_v2, B2pts_v2 — too small for this stack."
 echo "This script does not create any resources."

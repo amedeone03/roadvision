@@ -219,7 +219,8 @@ describe('RoadVision frontend', () => {
       'href',
       `/api/jobs/${created.job_id}/artifacts/observations.csv?download=true`,
     )
-    expect(screen.getByTestId('results-job-id')).toHaveTextContent(created.job_id)
+    expect(await screen.findByTestId('summary-grid')).toBeInTheDocument()
+    expect(screen.getByText(/analysis finished/i)).toBeInTheDocument()
   })
 
   it('shows a failure message when the job fails', async () => {

@@ -93,54 +93,24 @@ export default function ResultsPanel({ job }: ResultsPanelProps) {
 
   return (
     <section className="results" aria-labelledby="results-title">
-      <div className="card results-hero">
+      <div className="card results-video-card">
         <div className="card-header">
-          <h2 id="results-title">Results</h2>
-          <p>
-            Experimental image-space analysis for this completed job.
-            Approach-evidence episodes are algorithmic patterns, not collisions
-            or physical risk warnings.
-          </p>
-        </div>
-
-        <div className="status-row">
-          <span className="badge badge-completed">Completed</span>
-          <span className="muted">
-            Finished {formatTimestamp(job.finished_at ?? job.created_at)}
-          </span>
-        </div>
-
-        <dl className="details compact-details">
-          <div>
-            <dt>Created</dt>
-            <dd>{formatTimestamp(job.created_at)}</dd>
+          <div className="results-title-row">
+            <h2 id="results-title">Annotated video</h2>
+            <span className="badge badge-completed">Completed</span>
           </div>
-          {job.started_at ? (
-            <div>
-              <dt>Started</dt>
-              <dd>{formatTimestamp(job.started_at)}</dd>
-            </div>
-          ) : null}
-          <div>
-            <dt>Job ID</dt>
-            <dd data-testid="results-job-id">{job.job_id}</dd>
-          </div>
-        </dl>
-      </div>
-
-      <div className="card">
-        <div className="card-header">
-          <h3>Annotated video</h3>
           <p>
-            Browser playback uses the H.264 <code>playback.mp4</code> package.
-            The original OpenCV <code>annotated.mp4</code> remains available in
-            Downloads.
+            H.264 browser playback for this job. Approach-evidence overlays are
+            algorithmic image-space patterns, not collision or physical risk
+            warnings. Finished{' '}
+            {formatTimestamp(job.finished_at ?? job.created_at)}.
           </p>
         </div>
         {videoSrc ? (
           <video
             className="result-video"
             controls
+            playsInline
             preload="metadata"
             src={videoSrc}
             data-testid="annotated-video"
@@ -174,7 +144,7 @@ export default function ResultsPanel({ job }: ResultsPanelProps) {
         </div>
 
         {summaryLoading ? (
-          <p className="muted" data-testid="summary-loading">
+          <p className="muted" data-testid="summary-loading" role="status">
             Loading summary…
           </p>
         ) : null}
