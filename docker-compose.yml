@@ -76,13 +76,8 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import shutil; from pathlib import Path; assert shutil.which('ffmpeg'); assert Path('/data/api').is_dir()",
-        ]
+      # Fails when the worker loop stalls, not only when the container is broken.
+      test: ["CMD", "python", "-m", "backend.worker_health"]
       interval: 30s
       timeout: 10s
       retries: 5

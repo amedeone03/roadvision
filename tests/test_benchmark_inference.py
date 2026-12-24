@@ -56,9 +56,15 @@ def test_tracker_probe_must_enclose_only_the_tracker_callback():
     def tracker(predictor, persist=False):
         return predictor
 
-    start = lambda predictor: None
-    end = lambda predictor: None
-    noop = lambda predictor: None
+    def start(predictor):
+        return None
+
+    def end(predictor):
+        return None
+
+    def noop(predictor):
+        return None
+
     callback = partial(tracker)
     clean = [noop, start, callback, end]
     dirty = [start, callback, noop, end]
@@ -113,7 +119,7 @@ def test_probe_installation_wraps_one_tracker_callback():
 def test_callback_source_check_requires_both_operations():
     def tracked(predictor):
         predictor.boxes.cpu().numpy()
-        tracker.update(predictor)
+        predictor.tracker.update(predictor)
 
     def other(predictor):
         return predictor

@@ -51,6 +51,7 @@ from backend.db import (
 from backend.logging_config import configure_logging, get_logger
 from backend.uploads import STORED_FILENAME
 from backend.video_packaging import PackagingError, package_for_browser
+from backend.worker_health import HEARTBEAT_SECONDS, heartbeat_path
 
 logger = get_logger("roadvision.worker")
 
@@ -64,6 +65,7 @@ SHUTDOWN_GRACE_SECONDS = 1.0
 _lock_held = False
 _lock_fd: int | None = None
 _stop_requested = False
+_last_heartbeat: float | None = None
 
 
 class WorkerShutdown(Exception):
@@ -156,6 +158,20 @@ def release_worker_lock(lock_path: Path | None = None) -> None:
             pass
 
 
+def beat() -> None:
+    """Tell the health check that the worker loop is alive."""
+
+    global _last_heartbeat
+    now = time.monotonic()
+    if _last_heartbeat is not None and now - _last_heartbeat < HEARTBEAT_SECONDS:
+        return
+    _last_heartbeat = now
+    try:
+        heartbeat_path().touch()
+    except OSError as exc:
+        logger.warning("could not update the heartbeat: %s", exc)
+
+
 def sanitize_error(message: str, *, limit: int = 500) -> str:
     text = " ".join(str(message).split())
     if len(text) > limit:
@@ -228,6 +244,7 @@ def _communicate(process: subprocess.Popen, command: list[str], timeout: float) 
 
     deadline = time.monotonic() + timeout
     while True:
+        beat()
         remaining = max(0.0, deadline - time.monotonic())
         try:
             return process.communicate(timeout=min(STOP_CHECK_SECONDS, remaining))
@@ -356,11 +373,9 @@ def process_claimed_job(connection, job: dict) -> dict:
         logger.error("processing failed job_id=%s reason=%s", job_id, sanitize_error(str(exc)))
         return mark_failed(connection, job_id, error=sanitize_error(str(exc)))
 
-    _record_timings(
-        output_dir,
-        claimed_at=claimed_at,
-        analysis_seconds=time.perf_counter() - started,
-    )
+    seconds = time.perf_counter() - started
+    logger.info("stage finished job_id=%s stage=analysis seconds=%.3f", job_id, seconds)
+    _record_timings(output_dir, claimed_at=claimed_at, analysis_seconds=seconds)
     return _package_job(connection, job_id, output_dir)
 
 
@@ -401,7 +416,9 @@ def _package_job(connection, job_id: str, output_dir: Path) -> dict:
             artifacts=analysis_artifacts,
         )
 
-    _record_timings(output_dir, packaging_seconds=time.perf_counter() - started)
+    seconds = time.perf_counter() - started
+    logger.info("stage finished job_id=%s stage=packaging seconds=%.3f", job_id, seconds)
+    _record_timings(output_dir, packaging_seconds=seconds)
     completed = mark_completed(connection, job_id, artifacts=list(COMPLETED_ARTIFACTS))
     logger.info("processing completed job_id=%s artifacts=%s", job_id, ",".join(COMPLETED_ARTIFACTS))
     return completed
@@ -436,6 +453,7 @@ def _request_stop(_signum, _frame) -> None:
 def _idle(seconds: float) -> None:
     deadline = time.monotonic() + seconds
     while not _stop_requested and (remaining := deadline - time.monotonic()) > 0:
+        beat()
         time.sleep(min(STOP_CHECK_SECONDS, remaining))
 
 
@@ -455,10 +473,12 @@ def run_forever() -> None:
             recover_after_crash(connection)
             logger.info("RoadVision worker ready")
             while not _stop_requested:
+                beat()
                 if poll_once(connection) is None:
                     _idle(settings.WORKER_POLL_SECONDS)
         logger.info("worker stopped")
     finally:
+        heartbeat_path().unlink(missing_ok=True)
         release_worker_lock()
 
 

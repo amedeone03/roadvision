@@ -25,7 +25,6 @@ from backend.db import (
 )
 from backend.main import app
 from backend.video_packaging import PackagingError
-from backend.uploads import STORED_FILENAME
 from tests.auth_helpers import csrf_headers, login_client
 
 client = TestClient(app)
@@ -221,7 +220,7 @@ def test_processing_timeout_terminates_child(api_env, tmp_path, monkeypatch):
 
 def test_missing_artifacts_and_missing_playback(api_env, tmp_path, monkeypatch):
     video_id = _upload_video(api_env, tmp_path)
-    job_id = client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client)).json()["job_id"]
+    client.post("/api/jobs", json={"video_id": video_id}, headers=csrf_headers(client))
 
     def partial_command(input_path, output_dir):
         return [

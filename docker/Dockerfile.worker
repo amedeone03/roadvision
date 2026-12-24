@@ -42,6 +42,6 @@ RUN chmod +x /app/entrypoint-worker.sh \
 
 # Entrypoint starts as root to fix volume ownership, then drops to appuser.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \
-    CMD python -c "import shutil; from pathlib import Path; assert shutil.which('ffmpeg'); assert shutil.which('ffprobe'); assert Path('/data/api').is_dir(); assert Path('/data/uploads').is_dir(); assert Path('/data/jobs').is_dir()"
+    CMD ["python", "-m", "backend.worker_health"]
 
 ENTRYPOINT ["/app/entrypoint-worker.sh"]

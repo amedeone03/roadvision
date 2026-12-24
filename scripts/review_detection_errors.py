@@ -6,7 +6,6 @@ import pandas as pd
 from ultralytics import YOLO
 
 from scripts.evaluate_detection import (
-    calculate_iou,
     match_objects,
     MODEL_PATH,
     CONF_THRESHOLD,

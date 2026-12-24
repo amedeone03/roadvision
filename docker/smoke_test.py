@@ -10,7 +10,8 @@ volumes are deleted at the end; the images are kept to make the next run faster.
 1. Log in, upload a clip, run a job, and play the result through Nginx.
 2. Stop the worker container during inference: the job must be marked failed by the
    worker itself, before runuser force-kills it 2 seconds after SIGTERM.
-3. Make packaging fail, then retry it: the job must complete without new inference.
+3. Corrupt the model file: the next worker must reject it and download a valid one.
+4. Make packaging fail, then retry it: the job must complete without new inference.
 """
 
 from __future__ import annotations
@@ -97,6 +98,12 @@ class Stack:
 
     def in_worker(self, *command: str) -> str:
         return self.output("exec", "-T", "worker", *command)
+
+    def in_new_worker(self, *command: str) -> int:
+        """Run a command in a separate worker container; return its exit status."""
+
+        run = ["run", "--rm", "-T", "--no-deps", "--entrypoint", command[0], "worker"]
+        return subprocess.run([*self.command, *run, *command[1:]], env=self.env).returncode
 
     def write_credentials(self, password: str) -> None:
         password_hash = self.output(
@@ -277,11 +284,26 @@ def test_stop_during_inference(client: Client, stack: Stack, clip: Path) -> None
         job["status"] == "failed" and job["error"] == SHUTDOWN_ERROR,
         f"stopped job is {job['status']} with error {job['error']!r}",
     )
+    health = stack.in_new_worker("python", "-m", "backend.worker_health")
+    check(health == 1, f"health check returned {health} without a running worker")
     print(f"worker stopped in {elapsed:.1f}s and marked its job as failed")
 
 
-def test_packaging_retry(client: Client, stack: Stack, clip: Path) -> None:
+def test_corrupt_model(stack: Stack) -> None:
+    status = stack.in_new_worker("sh", "-c", "echo corrupt > /models/yolo11n.pt")
+    check(status == 0, "could not corrupt the model file")
     stack.start_worker(ffmpeg="false")
+    deadline = time.monotonic() + 120
+    while "RoadVision worker ready" not in stack.output("logs", "--no-color", "worker"):
+        check(time.monotonic() < deadline, "the worker did not recover from a corrupt model")
+        time.sleep(1)
+    stack.in_worker("test", "-f", "/models/yolo11n.pt.rejected")
+    print("worker rejected the corrupt model and downloaded a valid one")
+
+
+def test_packaging_retry(client: Client, stack: Stack, clip: Path) -> None:
+    """Expects a worker whose FFmpeg always fails."""
+
     job_id = client.start_job(clip)
     job = client.wait_until_finished(job_id)
     check(job["status"] == "failed", f"job is {job['status']} although packaging cannot work")
@@ -316,6 +338,8 @@ def run(stack: Stack, work_dir: Path, port: int) -> None:
     test_login_to_playback(client, password, short_clip)
     step("Stopping the worker during inference")
     test_stop_during_inference(client, stack, long_clip)
+    step("Rejecting a corrupt model file")
+    test_corrupt_model(stack)
     step("Retrying failed packaging")
     test_packaging_retry(client, stack, short_clip)
 

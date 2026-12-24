@@ -215,8 +215,8 @@ def _sequence_errors(where, row, labels, seen, groups, errors) -> None:
         )
     else:
         groups[group] = split
-    width = _positive_int(where, "width", row["width"], errors)
-    height = _positive_int(where, "height", row["height"], errors)
+    _positive_int(where, "width", row["width"], errors)
+    _positive_int(where, "height", row["height"], errors)
     frame_count = _positive_int(where, "frame_count", row["frame_count"], errors)
     _positive_int(where, "sampling_seed", row["sampling_seed"], errors)
     _positive_float(where, "fps", row["fps"], errors)
