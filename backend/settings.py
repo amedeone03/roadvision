@@ -10,6 +10,10 @@ UPLOAD_ROOT = Path(os.environ.get("ROADVISION_UPLOAD_DIR", "data/uploads"))
 # Reject any upload larger than this many bytes. Default: 100 MB.
 MAX_UPLOAD_BYTES = int(os.environ.get("ROADVISION_MAX_UPLOAD_BYTES", str(100 * 1024 * 1024)))
 
+# Reject longer videos, so that one upload cannot hold the only worker until the
+# job timeout. Default: 10 minutes. 0 disables the check.
+MAX_VIDEO_SECONDS = float(os.environ.get("ROADVISION_MAX_VIDEO_SECONDS", "600"))
+
 # Read the request body in chunks so large files are not held in memory.
 UPLOAD_CHUNK_SIZE = 1024 * 1024
 

@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -34,7 +34,7 @@ from backend.limits import (
 )
 from backend.logging_config import configure_logging, get_logger
 from backend.security_headers import SecurityHeadersMiddleware
-from backend.uploads import save_uploaded_video
+from backend.uploads import receive_upload
 
 logger = get_logger("roadvision.api")
 
@@ -193,14 +193,29 @@ def logout(request: Request, response: Response):
     return MessageResponse(detail="logged out")
 
 
-@app.post("/api/videos", response_model=VideoUploadResponse, status_code=201)
-async def upload_video(
-    request: Request,
-    _session: RequireSession,
-    file: UploadFile = File(...),
-):
+_UPLOAD_REQUEST_BODY = {
+    "required": True,
+    "content": {
+        "multipart/form-data": {
+            "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {"file": {"type": "string", "format": "binary"}},
+            }
+        }
+    },
+}
+
+
+@app.post(
+    "/api/videos",
+    response_model=VideoUploadResponse,
+    status_code=201,
+    openapi_extra={"requestBody": _UPLOAD_REQUEST_BODY},
+)
+async def upload_video(request: Request, _session: RequireSession):
     require_csrf(request)
-    return await save_uploaded_video(file)
+    return await receive_upload(request)
 
 
 @app.post("/api/jobs", response_model=JobCreateResponse, status_code=202)
