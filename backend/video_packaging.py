@@ -9,12 +9,20 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 from backend import settings
 from backend.db import PLAYBACK_ARTIFACT
 
 ANNOTATED_ARTIFACT = "annotated.mp4"
+
+# The worker replaces this so that its shutdown also stops FFmpeg.
+command_runner: Callable | None = None
+
+
+def _run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+    return (command_runner or subprocess.run)(command, **kwargs)
 
 
 class PackagingError(RuntimeError):
@@ -68,7 +76,7 @@ def probe_h264_yuv420p(path: Path) -> dict:
 
     command = build_ffprobe_command(path)
     try:
-        completed = subprocess.run(
+        completed = _run(
             command,
             capture_output=True,
             text=True,
@@ -145,7 +153,7 @@ def package_for_browser(
     temporary.unlink(missing_ok=True)
     command = build_ffmpeg_command(annotated, temporary)
     try:
-        completed = subprocess.run(
+        completed = _run(
             command,
             capture_output=True,
             text=True,
