@@ -108,6 +108,44 @@ def test_comparison_reports_whether_the_ranges_overlap(faster, overlap):
     assert result["ranges_overlap"] is overlap
 
 
+def test_comparing_two_versions_names_them_and_checks_their_results():
+    document = _document({"before": [20.0] * 5, "after": [30.0] * 5})
+    for item, commit in zip(document["configurations"], ("aaa", "bbb")):
+        item["code"] = {"commit": commit, "uncommitted_changes": False}
+    document["configurations"][1]["environment"] = {"OMP_NUM_THREADS": "1"}
+    text = benchmark.render_report(document)
+    assert "both wrote identical observations and events" in text
+    assert "| `before` | `aaa` | default |" in text
+    assert "| `after` | `bbb` | `OMP_NUM_THREADS=1` |" in text
+
+    document["runs"][-1]["outputs"]["observations_sha256"] = "changed"
+    assert "their observations or events differ" in benchmark.render_report(document)
+
+
+def test_checkout_runs_the_code_and_environment_it_names(tmp_path, monkeypatch):
+    seen = {}
+
+    def run(command, *, cwd, env, **kwargs):
+        seen.update(cwd=cwd, threads=env["OMP_NUM_THREADS"])
+        raise benchmark.BenchmarkError("stop here")
+
+    monkeypatch.setattr(benchmark.subprocess, "run", run)
+    configuration = {"name": "old", "kind": "pipeline", "video": "clip", "device": "cpu",
+                     "checkout": str(tmp_path), "environment": {"OMP_NUM_THREADS": 1}}
+    with pytest.raises(benchmark.BenchmarkError, match="stop here"):
+        benchmark.measure_pipeline(configuration, tmp_path / "in.mp4", tmp_path)
+    assert seen == {"cwd": tmp_path, "threads": "1"}
+
+
+def test_checkout_without_git_needs_a_commit(tmp_path, monkeypatch):
+    monkeypatch.setattr(benchmark, "_output", lambda command, folder=None: None)
+    configuration = {"name": "old", "checkout": str(tmp_path)}
+    with pytest.raises(benchmark.BenchmarkError, match="set commit"):
+        benchmark.describe_checkout(configuration)
+    code = benchmark.describe_checkout({**configuration, "commit": "abc"})["code"]
+    assert code == {"commit": "abc", "uncommitted_changes": None}
+
+
 def test_too_few_runs_are_not_compared():
     first, second = benchmark.summarize(_document({"a": [10.0] * 4, "b": [20.0] * 5}))
     assert benchmark.compare(first, second) is None

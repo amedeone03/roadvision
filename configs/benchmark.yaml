@@ -3,6 +3,10 @@
 # kind: pipeline  runs `python -m roadvision run --profile` in a new process.
 # kind: job       queues the clip for the real worker, which also packages it.
 #
+# Optional: `checkout` measures the code in another folder, such as a clone of an
+# older commit that also holds the model file. Where Git is missing, `commit` names
+# that version. `environment` sets variables for the measured process.
+#
 # Paths are relative to the repository root. Configurations are interleaved, so
 # a slow drift of the machine affects all of them.
 
