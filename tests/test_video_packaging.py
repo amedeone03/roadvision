@@ -46,7 +46,7 @@ def test_ffmpeg_command_arguments(packaging_env):
     assert "-y" in command
     assert command[command.index("-c:v") + 1] == "libx264"
     assert command[command.index("-pix_fmt") + 1] == "yuv420p"
-    assert command[command.index("-preset") + 1] == "fast"
+    assert command[command.index("-preset") + 1] == "veryfast"
     assert command[command.index("-crf") + 1] == "23"
     assert "+faststart" in command
     assert "-an" in command

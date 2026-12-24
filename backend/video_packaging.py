@@ -43,7 +43,7 @@ def build_ffmpeg_command(source: Path, destination: Path) -> list[str]:
         "-pix_fmt",
         "yuv420p",
         "-preset",
-        "fast",
+        "veryfast",
         "-crf",
         "23",
         "-movflags",

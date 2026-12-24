@@ -18,7 +18,7 @@ import numpy as np
 ENCODER_ARGUMENTS = (
     "-c:v", "libx264",
     "-pix_fmt", "yuv420p",
-    "-preset", "fast",
+    "-preset", "veryfast",
     "-crf", "23",
     "-movflags", "+faststart",
 )
