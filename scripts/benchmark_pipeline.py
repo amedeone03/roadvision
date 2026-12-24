@@ -616,7 +616,7 @@ def render_report(document: dict) -> str:
         "|---|---|",
         f"| Measured | {document['started_at']} to {document['finished_at'] or 'unfinished'} |",
         f"| Commit | `{code['commit']}`{_dirty(code)} |",
-        f"| Machine | {machine['chip']}, {machine['logical_cpus']} CPUs, "
+        f"| Machine | {machine['chip'] or 'Unknown processor'}, {machine['logical_cpus']} CPUs, "
         f"{machine['memory_gib']} GiB |",
         f"| System | {machine['system']}, FFmpeg {machine['ffmpeg']} |",
         f"| Power | {_joined(run['conditions']['power'] for run in document['runs'])} |",

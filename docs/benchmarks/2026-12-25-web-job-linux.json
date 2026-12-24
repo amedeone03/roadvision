@@ -1,0 +1,682 @@
+{
+  "schema_version": "1",
+  "label": "Linux container with 1.5 CPUs on an Apple M4, 25 December 2026, milestone 5",
+  "started_at": "2026-12-24T23:31:22+00:00",
+  "finished_at": "2026-12-24T23:59:08+00:00",
+  "planned_runs": 5,
+  "cooldown_seconds": 10,
+  "min_idle_percent": 85,
+  "code": {
+    "commit": "68ef98b0017f964fa1ba9706a852b723998c4fa7",
+    "uncommitted_changes": null
+  },
+  "machine": {
+    "chip": "",
+    "logical_cpus": 10,
+    "memory_gib": 7.7,
+    "system": "Linux-7.0.14-linuxkit-aarch64-with-glibc2.36",
+    "ffmpeg": "5.1.9-0+deb12u1"
+  },
+  "videos": {
+    "public-clip": {
+      "description": "600 frames cut from a CC0 dashcam video, see docs/BENCHMARK.md",
+      "sha256": "593112c7b7d71d7123ef878508afddd2a308a4e59ddd404fb1bdd162b841771b",
+      "bytes": 31665431,
+      "width": 1920,
+      "height": 1080,
+      "fps": 24.0,
+      "container_frames": 600
+    }
+  },
+  "configurations": [
+    {
+      "name": "job-before",
+      "kind": "job",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11n.pt",
+        "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0+cpu",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.1.0.95",
+        "opencv-python-headless": "5.0.0.93",
+        "numpy": "2.5.4"
+      },
+      "code": {
+        "commit": "04200c1c099b2648cae62185fc51e2959e4b4f2b",
+        "uncommitted_changes": null
+      }
+    },
+    {
+      "name": "job-single-encode",
+      "kind": "job",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11n.pt",
+        "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0+cpu",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.1.0.95",
+        "opencv-python-headless": "5.0.0.93",
+        "numpy": "2.5.4"
+      },
+      "code": {
+        "commit": "e3a4ab78122e5a214117de28777817dbd95402ce",
+        "uncommitted_changes": null
+      }
+    },
+    {
+      "name": "job-veryfast",
+      "kind": "job",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11n.pt",
+        "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0+cpu",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.1.0.95",
+        "opencv-python-headless": "5.0.0.93",
+        "numpy": "2.5.4"
+      },
+      "code": {
+        "commit": "2a0e440c7ae9139da70c30c522c5837a4cbb65c7",
+        "uncommitted_changes": null
+      }
+    },
+    {
+      "name": "job-veryfast-1-thread",
+      "kind": "job",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11n.pt",
+        "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0+cpu",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.1.0.95",
+        "opencv-python-headless": "5.0.0.93",
+        "numpy": "2.5.4"
+      },
+      "code": {
+        "commit": "2a0e440c7ae9139da70c30c522c5837a4cbb65c7",
+        "uncommitted_changes": null
+      },
+      "environment": {
+        "OMP_NUM_THREADS": "1"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "configuration": "job-before",
+      "repetition": 1,
+      "started_at": "2026-12-24T23:31:23+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.4,
+        "power": null,
+        "load_1m": 6.42
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 83.7669,
+        "queue_seconds": 1.7976,
+        "analysis_seconds": 62.3003,
+        "packaging_seconds": 19.6549,
+        "pipeline_fps": 9.7302
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-single-encode",
+      "repetition": 1,
+      "started_at": "2026-12-24T23:32:59+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.3,
+        "power": null,
+        "load_1m": 3.68
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 74.6961,
+        "queue_seconds": 1.7969,
+        "analysis_seconds": 72.7899,
+        "packaging_seconds": 0.0698,
+        "pipeline_fps": 8.3305
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast",
+      "repetition": 1,
+      "started_at": "2026-12-24T23:34:25+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.2,
+        "power": null,
+        "load_1m": 3.74
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 64.5281,
+        "queue_seconds": 1.8025,
+        "analysis_seconds": 62.6564,
+        "packaging_seconds": 0.0518,
+        "pipeline_fps": 9.6795
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast-1-thread",
+      "repetition": 1,
+      "started_at": "2026-12-24T23:35:42+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.9,
+        "power": null,
+        "load_1m": 3.2
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 64.4195,
+        "queue_seconds": 1.7966,
+        "analysis_seconds": 62.543,
+        "packaging_seconds": 0.0486,
+        "pipeline_fps": 9.6905
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-before",
+      "repetition": 2,
+      "started_at": "2026-12-24T23:36:58+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.2,
+        "power": null,
+        "load_1m": 3.05
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 82.4414,
+        "queue_seconds": 1.3987,
+        "analysis_seconds": 61.424,
+        "packaging_seconds": 19.6015,
+        "pipeline_fps": 9.8671
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-single-encode",
+      "repetition": 2,
+      "started_at": "2026-12-24T23:38:33+00:00",
+      "conditions": {
+        "idle_cpu_percent": 96.4,
+        "power": null,
+        "load_1m": 1.63
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 74.4657,
+        "queue_seconds": 1.4024,
+        "analysis_seconds": 72.9505,
+        "packaging_seconds": 0.0816,
+        "pipeline_fps": 8.306
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast",
+      "repetition": 2,
+      "started_at": "2026-12-24T23:40:00+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.9,
+        "power": null,
+        "load_1m": 3.16
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 64.0122,
+        "queue_seconds": 1.3951,
+        "analysis_seconds": 62.5331,
+        "packaging_seconds": 0.0477,
+        "pipeline_fps": 9.6952
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast-1-thread",
+      "repetition": 2,
+      "started_at": "2026-12-24T23:41:16+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.3,
+        "power": null,
+        "load_1m": 2.87
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 63.7824,
+        "queue_seconds": 1.3955,
+        "analysis_seconds": 62.3034,
+        "packaging_seconds": 0.0501,
+        "pipeline_fps": 9.7241
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-before",
+      "repetition": 3,
+      "started_at": "2026-12-24T23:42:32+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.2,
+        "power": null,
+        "load_1m": 2.85
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 81.8437,
+        "queue_seconds": 0.9933,
+        "analysis_seconds": 61.3793,
+        "packaging_seconds": 19.4258,
+        "pipeline_fps": 9.8787
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-single-encode",
+      "repetition": 3,
+      "started_at": "2026-12-24T23:44:07+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.3,
+        "power": null,
+        "load_1m": 2.09
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 74.1831,
+        "queue_seconds": 0.9948,
+        "analysis_seconds": 73.116,
+        "packaging_seconds": 0.0552,
+        "pipeline_fps": 8.2853
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast",
+      "repetition": 3,
+      "started_at": "2026-12-24T23:45:34+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.1,
+        "power": null,
+        "load_1m": 3.34
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 63.2962,
+        "queue_seconds": 0.9893,
+        "analysis_seconds": 62.233,
+        "packaging_seconds": 0.0537,
+        "pipeline_fps": 9.7462
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast-1-thread",
+      "repetition": 3,
+      "started_at": "2026-12-24T23:46:50+00:00",
+      "conditions": {
+        "idle_cpu_percent": 97.6,
+        "power": null,
+        "load_1m": 2.84
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 63.3854,
+        "queue_seconds": 0.998,
+        "analysis_seconds": 62.3247,
+        "packaging_seconds": 0.0536,
+        "pipeline_fps": 9.732
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-before",
+      "repetition": 4,
+      "started_at": "2026-12-24T23:48:06+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.5,
+        "power": null,
+        "load_1m": 2.67
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 82.1832,
+        "queue_seconds": 0.5916,
+        "analysis_seconds": 61.8587,
+        "packaging_seconds": 19.722,
+        "pipeline_fps": 9.7988
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-single-encode",
+      "repetition": 4,
+      "started_at": "2026-12-24T23:49:41+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.1,
+        "power": null,
+        "load_1m": 2.08
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 73.2467,
+        "queue_seconds": 0.5863,
+        "analysis_seconds": 72.5709,
+        "packaging_seconds": 0.0497,
+        "pipeline_fps": 8.3417
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast",
+      "repetition": 4,
+      "started_at": "2026-12-24T23:51:08+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.4,
+        "power": null,
+        "load_1m": 2.57
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 62.018,
+        "queue_seconds": 0.598,
+        "analysis_seconds": 61.335,
+        "packaging_seconds": 0.0485,
+        "pipeline_fps": 9.8894
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast-1-thread",
+      "repetition": 4,
+      "started_at": "2026-12-24T23:52:23+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.1,
+        "power": null,
+        "load_1m": 2.94
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 64.8225,
+        "queue_seconds": 0.5977,
+        "analysis_seconds": 64.117,
+        "packaging_seconds": 0.0666,
+        "pipeline_fps": 9.4664
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-before",
+      "repetition": 5,
+      "started_at": "2026-12-24T23:53:41+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.4,
+        "power": null,
+        "load_1m": 2.52
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 82.0445,
+        "queue_seconds": 0.1951,
+        "analysis_seconds": 61.9784,
+        "packaging_seconds": 19.8665,
+        "pipeline_fps": 9.7843
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-single-encode",
+      "repetition": 5,
+      "started_at": "2026-12-24T23:55:16+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.3,
+        "power": null,
+        "load_1m": 1.39
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 73.6541,
+        "queue_seconds": 0.2032,
+        "analysis_seconds": 73.3497,
+        "packaging_seconds": 0.0581,
+        "pipeline_fps": 8.2759
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast",
+      "repetition": 5,
+      "started_at": "2026-12-24T23:56:43+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.2,
+        "power": null,
+        "load_1m": 3.26
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 63.6674,
+        "queue_seconds": 0.201,
+        "analysis_seconds": 63.4055,
+        "packaging_seconds": 0.0553,
+        "pipeline_fps": 9.579
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    },
+    {
+      "configuration": "job-veryfast-1-thread",
+      "repetition": 5,
+      "started_at": "2026-12-24T23:58:01+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.0,
+        "power": null,
+        "load_1m": 3.2
+      },
+      "status": "ok",
+      "metrics": {
+        "end_to_end_seconds": 63.463,
+        "queue_seconds": 0.1946,
+        "analysis_seconds": 63.1693,
+        "packaging_seconds": 0.0582,
+        "pipeline_fps": 9.6156
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 853,
+        "episodes": 2,
+        "observations_sha256": "b9945e94ab257885c7b4ba1483d76c2f588a011639be87fde266677ff004f70d",
+        "events_sha256": "3c2a01587248292e8cd2aab7bfd75376374a4b741e72e40bc417da2b9e0a500a"
+      }
+    }
+  ]
+}
