@@ -199,6 +199,44 @@ def test_identity_assignment_is_global_and_a_miss_lowers_hota():
     assert abs(partial_scores["hota"] - (2 / 3)) < 1e-9
 
 
+def test_identity_true_positives_count_every_overlapping_pair():
+    # p2 fits better in frame 2. CLEAR still keeps the continued pair, and the
+    # identity assignment credits p1 with both frames.
+    gt = [_box(frame, "car", (0, 0, 10, 10), track_id="g") for frame in (1, 2)]
+    pred = [
+        _box(1, "car", (0, 0, 10, 8), track_id="p1"),
+        _box(2, "car", (0, 0, 10, 8), track_id="p1"),
+        _box(2, "car", (0, 0, 10, 10), track_id="p2"),
+    ]
+    scores = tracking_counts(gt, pred)
+    assert scores["id_tp"] == 2
+    assert scores["idf1"] == 4 / 5
+    assert scores["identity_switches"] == 0
+    assert (scores["tp"], scores["fp"], scores["fn"]) == (2, 1, 0)
+
+
+def test_a_switch_after_a_gap_is_counted():
+    gt = [_box(frame, "car", (0, 0, 10, 10), track_id="g") for frame in (1, 2, 3)]
+    pred = [
+        _box(1, "car", (0, 0, 10, 10), track_id="a"),
+        _box(3, "car", (0, 0, 10, 10), track_id="b"),
+    ]
+    scores = tracking_counts(gt, pred)
+    assert scores["identity_switches"] == 1
+    assert scores["fragmentations"] == 1
+
+
+def test_hota_prefers_the_track_that_aligns_over_the_sequence():
+    # In frame 3 a one-frame track overlaps slightly better than the track
+    # that followed the object throughout. HOTA keeps the aligned track.
+    gt = [_box(frame, "car", (0, 0, 10, 10), track_id="g") for frame in (1, 2, 3)]
+    pred = [_box(frame, "car", (0, 0, 10, 9), track_id="long") for frame in (1, 2, 3)]
+    pred.append(_box(3, "car", (0, 0, 10, 10), track_id="short"))
+    scores = tracking_counts(gt, pred)
+    assert scores["det_a"] == 3 / 4
+    assert scores["ass_a"] == 1.0
+
+
 def test_track_linking_keeps_an_identity_and_reports_a_gap():
     detections = [
         _box(1, "car", (0, 0, 10, 10)),

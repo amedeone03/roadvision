@@ -15,18 +15,23 @@ detections per image. A class with no ground-truth boxes is absent from
 mAP rather than scored as zero. Unmatched predictions of that class still
 count as false positives at the operating point.
 
-IDF1 follows Ristani et al. 2016: per-frame matches are summed for each
-identity pair, then one global assignment maximizes the identity true
-positives. Identity switches and fragmentations follow CLEAR MOT: a switch
-is a change of matched identity between consecutive matched frames, and a
-fragment is a later return after a miss. Matching for those tracking
-numbers is Hungarian on IoU, not the score-ordered detection match.
+The tracking metrics follow TrackEval's published definitions. Each metric
+does its own matching, as TrackEval does:
 
-HOTA follows Luiten et al. 2020 at one sequence: DetA is the detection
-Jaccard, and AssA averages ``TPA / (TPA + FPA + FNA)`` over true positives,
-where false negatives and false positives of those identities are included.
-The reported mean uses the 19 thresholds from 0.05 through 0.95. It is not
-TrackEval's dataset-level, class-averaged HOTA.
+- IDF1 (Ristani et al. 2016) counts, for each identity pair, every frame in
+  which the two boxes overlap enough. One global assignment then maximizes
+  the identity true positives.
+- Identity switches and the true, false and missed box counts follow CLEAR
+  MOT. Frame matching keeps the previous frame's pairs first, then maximizes
+  IoU. A switch compares with the last matched identity, even after a gap.
+- HOTA (Luiten et al. 2020) matches each frame on IoU weighted by how well
+  the two tracks align over the whole sequence. DetA is the detection
+  Jaccard and AssA averages ``TPA / (TPA + FPA + FNA)`` over true positives.
+  The reported mean uses the 19 thresholds from 0.05 through 0.95.
+
+A fragment is a later return after a miss. TrackEval differs in one case: it
+does not count a fragment when the gap is made only of frames with no
+predicted box at all. Fragment counts here can therefore be higher.
 
 Lane coverage and selective accuracy are defined only by this protocol.
 """
@@ -37,6 +42,7 @@ IOU_50 = 0.50
 COCO_IOU = tuple(round(0.50 + 0.05 * step, 2) for step in range(10))
 HOTA_IOU = tuple(round(0.05 * step, 2) for step in range(1, 20))
 OPERATING_CONFIDENCE = 0.25
+_EPSILON = 2.220446049250313e-16
 
 
 def box_iou(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
@@ -145,20 +151,6 @@ def _match_by_score(gt: list[dict], pred: list[dict], iou_threshold: float) -> l
             used_gt.add(best_gt)
             matches.append((best_gt, pred_index))
     return matches
-
-
-def _match_by_iou(gt: list[dict], pred: list[dict], iou_threshold: float) -> list[tuple[int, int]]:
-    """One-to-one match that maximizes total IoU. Different classes cannot match."""
-
-    weights = {}
-    for gt_index, gt_box in enumerate(gt):
-        for pred_index, pred_box in enumerate(pred):
-            if gt_box["class_name"] != pred_box["class_name"]:
-                continue
-            overlap = box_iou(gt_box["box"], pred_box["box"])
-            if overlap >= iou_threshold:
-                weights[(gt_index, pred_index)] = overlap
-    return _maximize(weights)
 
 
 def _ignored(pred_box: dict, ignore_regions: list[dict], iou_threshold: float) -> bool:
@@ -292,27 +284,170 @@ def mean_average_precision(
     return per_class
 
 
-def _frames(ground_truth: list[dict], predictions: list[dict]) -> list[int]:
-    return sorted({item["frame"] for item in ground_truth} | {item["frame"] for item in predictions})
+def _frame_similarities(ground_truth: list[dict], predictions: list[dict]) -> list[dict]:
+    """Per-frame ids and the positive IoU of every same-class pair."""
+
+    grouped: dict[int, tuple[list[dict], list[dict]]] = {}
+    for item in ground_truth:
+        grouped.setdefault(item["frame"], ([], []))[0].append(item)
+    for item in predictions:
+        grouped.setdefault(item["frame"], ([], []))[1].append(item)
+    frames = []
+    for frame in sorted(grouped):
+        gt, pred = grouped[frame]
+        overlaps = {}
+        for gt_index, gt_box in enumerate(gt):
+            for pred_index, pred_box in enumerate(pred):
+                if gt_box["class_name"] != pred_box["class_name"]:
+                    continue
+                overlap = box_iou(gt_box["box"], pred_box["box"])
+                if overlap > 0.0:
+                    overlaps[(gt_index, pred_index)] = overlap
+        frames.append({
+            "frame": frame,
+            "gt_ids": [str(item["track_id"]) for item in gt],
+            "pred_ids": [str(item["track_id"]) for item in pred],
+            "iou": overlaps,
+        })
+    return frames
 
 
-def _matched_identities(ground_truth: list[dict], predictions: list[dict], iou_threshold: float) -> dict[int, list[tuple[str, str]]]:
-    by_frame = {}
-    for frame in _frames(ground_truth, predictions):
-        gt = [item for item in ground_truth if item["frame"] == frame]
-        pred = [item for item in predictions if item["frame"] == frame]
-        pairs = []
-        for gt_index, pred_index in _match_by_iou(gt, pred, iou_threshold):
-            pairs.append((str(gt[gt_index]["track_id"]), str(pred[pred_index]["track_id"])))
-        by_frame[frame] = pairs
-    return by_frame
+def _track_lengths(frames: list[dict], key: str) -> dict[str, int]:
+    lengths: dict[str, int] = {}
+    for item in frames:
+        for track_id in item[key]:
+            lengths[track_id] = lengths.get(track_id, 0) + 1
+    return lengths
 
 
-def _assign_identities(overlap: dict[tuple[str, str], int]) -> dict[str, str]:
-    """Global one-to-one identity assignment maximizing overlap frames."""
+def _identity_true_positives(frames: list[dict], iou_threshold: float) -> int:
+    """Identity true positives under one global one-to-one assignment."""
 
-    weights = {(left, right): float(count) for (left, right), count in overlap.items()}
-    return {gt_id: pred_id for gt_id, pred_id in _maximize(weights)}
+    shared: dict[tuple[str, str], float] = {}
+    for item in frames:
+        for (gt_index, pred_index), overlap in item["iou"].items():
+            if overlap >= iou_threshold:
+                pair = (item["gt_ids"][gt_index], item["pred_ids"][pred_index])
+                shared[pair] = shared.get(pair, 0.0) + 1.0
+    return int(sum(shared[pair] for pair in _maximize(shared)))
+
+
+def _clear_counts(frames: list[dict], iou_threshold: float) -> dict[str, int]:
+    """CLEAR MOT box counts, identity switches, and fragments."""
+
+    matched = switches = fragments = 0
+    previous_frame: dict[str, str] = {}
+    last_identity: dict[str, str] = {}
+    missed_since_match: set[str] = set()
+    for item in frames:
+        gt_ids, pred_ids = item["gt_ids"], item["pred_ids"]
+        if not gt_ids:
+            continue
+        # A continued pair outweighs any possible gain in IoU.
+        weights = {
+            (gt_index, pred_index): overlap
+            + (1000.0 if previous_frame.get(gt_ids[gt_index]) == pred_ids[pred_index] else 0.0)
+            for (gt_index, pred_index), overlap in item["iou"].items()
+            if overlap >= iou_threshold - _EPSILON
+        }
+        current = {gt_ids[left]: pred_ids[right] for left, right in _maximize(weights)}
+        for gt_id in gt_ids:
+            if gt_id not in current:
+                if gt_id in last_identity:
+                    missed_since_match.add(gt_id)
+                continue
+            if last_identity.get(gt_id, current[gt_id]) != current[gt_id]:
+                switches += 1
+            if gt_id in missed_since_match:
+                fragments += 1
+                missed_since_match.discard(gt_id)
+            last_identity[gt_id] = current[gt_id]
+        matched += len(current)
+        if pred_ids:
+            previous_frame = current
+    gt_total = sum(len(item["gt_ids"]) for item in frames)
+    pred_total = sum(len(item["pred_ids"]) for item in frames)
+    return {
+        "tp": matched,
+        "fp": pred_total - matched,
+        "fn": gt_total - matched,
+        "identity_switches": switches,
+        "fragmentations": fragments,
+    }
+
+
+def hota_counts(
+    ground_truth: list[dict],
+    predictions: list[dict],
+    *,
+    iou_thresholds: tuple[float, ...] = HOTA_IOU,
+) -> list[dict[str, float]]:
+    """HOTA counts for one sequence at each threshold.
+
+    ``ass_sum`` is the association score summed over true positives, so
+    sequences combine by adding every field. ``hota_scores`` turns the
+    counts into DetA, AssA, and HOTA.
+    """
+
+    frames = _frame_similarities(ground_truth, predictions)
+    gt_length = _track_lengths(frames, "gt_ids")
+    pred_length = _track_lengths(frames, "pred_ids")
+
+    aligned: dict[tuple[str, str], float] = {}
+    for item in frames:
+        gt_sum: dict[int, float] = {}
+        pred_sum: dict[int, float] = {}
+        for (gt_index, pred_index), overlap in item["iou"].items():
+            gt_sum[gt_index] = gt_sum.get(gt_index, 0.0) + overlap
+            pred_sum[pred_index] = pred_sum.get(pred_index, 0.0) + overlap
+        for (gt_index, pred_index), overlap in item["iou"].items():
+            pair = (item["gt_ids"][gt_index], item["pred_ids"][pred_index])
+            share = overlap / (gt_sum[gt_index] + pred_sum[pred_index] - overlap)
+            aligned[pair] = aligned.get(pair, 0.0) + share
+    alignment = {
+        (gt_id, pred_id): value / (gt_length[gt_id] + pred_length[pred_id] - value)
+        for (gt_id, pred_id), value in aligned.items()
+    }
+
+    # The match does not depend on the threshold. The threshold only drops pairs.
+    matches: list[tuple[str, str, float]] = []
+    for item in frames:
+        weights = {
+            (left, right): overlap * alignment[(item["gt_ids"][left], item["pred_ids"][right])]
+            for (left, right), overlap in item["iou"].items()
+        }
+        for left, right in _maximize(weights):
+            matches.append((item["gt_ids"][left], item["pred_ids"][right], item["iou"][(left, right)]))
+
+    results = []
+    for threshold in iou_thresholds:
+        shared: dict[tuple[str, str], int] = {}
+        for gt_id, pred_id, overlap in matches:
+            if overlap >= threshold - _EPSILON:
+                shared[(gt_id, pred_id)] = shared.get((gt_id, pred_id), 0) + 1
+        true_positive = sum(shared.values())
+        results.append({
+            "iou": threshold,
+            "tp": true_positive,
+            "fp": len(predictions) - true_positive,
+            "fn": len(ground_truth) - true_positive,
+            "ass_sum": sum(
+                count * count / (gt_length[gt_id] + pred_length[pred_id] - count)
+                for (gt_id, pred_id), count in shared.items()
+            ),
+        })
+    return results
+
+
+def hota_scores(counts: dict[str, float]) -> dict[str, float]:
+    """DetA, AssA, and HOTA from one threshold's counts."""
+
+    boxes = counts["tp"] + counts["fp"] + counts["fn"]
+    if boxes == 0:
+        return {"det_a": 1.0, "ass_a": 1.0, "hota": 1.0}
+    det_a = counts["tp"] / boxes
+    ass_a = counts["ass_sum"] / counts["tp"] if counts["tp"] else 0.0
+    return {"det_a": det_a, "ass_a": ass_a, "hota": (det_a * ass_a) ** 0.5}
 
 
 def tracking_counts(
@@ -321,91 +456,29 @@ def tracking_counts(
     *,
     iou_threshold: float = IOU_50,
 ) -> dict[str, float]:
-    """IDF1, identity switches, fragmentations, and HOTA at one IoU threshold.
+    """IDF1, CLEAR counts, and HOTA at one IoU threshold for one sequence.
 
-    HOTA here is ``sqrt(DetA * AssA)`` at this threshold. ``mean_hota``
-    averages it from 0.05 through 0.95, which is not the COCO threshold set.
+    ``tp``, ``fp``, ``fn``, switches, and fragments come from the CLEAR
+    match. ``hota``, ``det_a``, and ``ass_a`` come from the HOTA match at
+    this threshold. ``mean_hota`` averages HOTA from 0.05 through 0.95.
     """
 
-    by_frame = _matched_identities(ground_truth, predictions, iou_threshold)
-    overlap: dict[tuple[str, str], int] = {}
-    matched_gt_frames: dict[str, dict[int, str]] = {}
-    for frame, pairs in by_frame.items():
-        for gt_id, pred_id in pairs:
-            overlap[(gt_id, pred_id)] = overlap.get((gt_id, pred_id), 0) + 1
-            matched_gt_frames.setdefault(gt_id, {})[frame] = pred_id
-    assignment = _assign_identities(overlap)
-    id_tp = sum(overlap.get((gt_id, pred_id), 0) for gt_id, pred_id in assignment.items())
-    gt_total = len(ground_truth)
-    pred_total = len(predictions)
-    id_fn = gt_total - id_tp
-    id_fp = pred_total - id_tp
-    denominator = 2 * id_tp + id_fp + id_fn
-    idf1 = 0.0 if denominator == 0 else (2 * id_tp) / denominator
-    switches = 0
-    fragments = 0
-    gt_frames: dict[str, list[int]] = {}
-    for item in ground_truth:
-        gt_frames.setdefault(str(item["track_id"]), []).append(item["frame"])
-    for gt_id, frames in gt_frames.items():
-        previous_id = None
-        seen_match = False
-        in_gap = False
-        for frame in sorted(frames):
-            match_id = matched_gt_frames.get(gt_id, {}).get(frame)
-            if match_id is None:
-                if seen_match:
-                    in_gap = True
-                previous_id = None
-                continue
-            if previous_id is not None and match_id != previous_id:
-                switches += 1
-            if in_gap:
-                fragments += 1
-                in_gap = False
-            seen_match = True
-            previous_id = match_id
-    true_positive = sum(len(pairs) for pairs in by_frame.values())
-    false_negative = gt_total - true_positive
-    false_positive = pred_total - true_positive
-    det_denominator = true_positive + false_positive + false_negative
-    det_a = 0.0 if det_denominator == 0 else true_positive / det_denominator
-    gt_count: dict[str, int] = {}
-    pred_count: dict[str, int] = {}
-    for item in ground_truth:
-        gt_count[str(item["track_id"])] = gt_count.get(str(item["track_id"]), 0) + 1
-    for item in predictions:
-        pred_count[str(item["track_id"])] = pred_count.get(str(item["track_id"]), 0) + 1
-    associations = []
-    for pairs in by_frame.values():
-        for gt_id, pred_id in pairs:
-            same = overlap.get((gt_id, pred_id), 0)
-            false_negatives = gt_count[gt_id] - same
-            false_positives = pred_count[pred_id] - same
-            associations.append(same / (same + false_negatives + false_positives))
-    if not associations and false_positive == 0 and false_negative == 0:
-        ass_a = 1.0
-    elif not associations:
-        ass_a = 0.0
-    else:
-        ass_a = sum(associations) / len(associations)
-    hota = (det_a * ass_a) ** 0.5
-    detection = {"tp": true_positive, "fp": false_positive, "fn": false_negative}
+    frames = _frame_similarities(ground_truth, predictions)
+    id_tp = _identity_true_positives(frames, iou_threshold)
+    boxes = len(ground_truth) + len(predictions)
+    at_threshold = hota_counts(ground_truth, predictions, iou_thresholds=(iou_threshold,))[0]
     return {
-        "idf1": idf1,
-        "identity_switches": switches,
-        "fragmentations": fragments,
-        "hota": hota,
-        "det_a": det_a,
-        "ass_a": ass_a,
-        **detection,
+        "idf1": 0.0 if boxes == 0 else 2 * id_tp / boxes,
+        "id_tp": id_tp,
+        **hota_scores(at_threshold),
+        **_clear_counts(frames, iou_threshold),
     }
 
 
 def mean_hota(ground_truth: list[dict], predictions: list[dict]) -> float:
     """Mean HOTA over IoU 0.05, 0.10, ..., 0.95. This is not the COCO IoU set."""
 
-    scores = [tracking_counts(ground_truth, predictions, iou_threshold=threshold)["hota"] for threshold in HOTA_IOU]
+    scores = [hota_scores(counts)["hota"] for counts in hota_counts(ground_truth, predictions)]
     return sum(scores) / len(scores)
 
 

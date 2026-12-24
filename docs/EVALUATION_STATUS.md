@@ -7,6 +7,7 @@ RoadVision separates **operational tests** (API, worker, auth, Docker, CI) from 
 - Frozen independent evaluation dataset preparation (`independent-0.1.0-freeze-1` manifests and protocols under `evaluation/`)
 - Annotation and quality-control tooling (CVAT workflows, QC scripts)
 - Metric calculation infrastructure for a development subset
+- An Argoverse-HD runner and scorer, with tracking metrics that match TrackEval on made-up tracks ([argoverse_hd.md](../evaluation/argoverse_hd.md)). RoadVision has not been scored on it yet
 - Model-assisted development evaluation and proxy diagnostics
 - Exploratory Phase 7 audit notes on a small manually reviewed set ([phase7_evaluation.md](phase7_evaluation.md), [phase8_integration.md](phase8_integration.md))
 
