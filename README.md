@@ -138,6 +138,8 @@ python -m pytest tests -q
 cd frontend && npm test && npm run typecheck && npm run build
 ```
 
+With Docker running, `python3 docker/smoke_test.py` builds the images and tests them from login to playback. It uses its own containers, volumes and credentials, and leaves your `.env` alone.
+
 ## Repository map
 
 | Path | Contents |
