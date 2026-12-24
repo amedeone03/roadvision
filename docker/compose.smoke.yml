@@ -1,0 +1,12 @@
+# Overrides used only by docker/smoke_test.py, on top of docker-compose.yml.
+# The test never reads the real .env file.
+
+services:
+  api:
+    env_file: !override
+      - ${ROADVISION_SMOKE_ENV_FILE:?set by docker/smoke_test.py}
+
+  worker:
+    environment:
+      # The test sets this to "false" to make packaging fail after inference.
+      ROADVISION_FFMPEG_BIN: ${ROADVISION_SMOKE_FFMPEG_BIN:-ffmpeg}
