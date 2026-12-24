@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -197,7 +198,16 @@ def test_api_dockerfile_excludes_torch():
 def test_missing_model_handled_by_entrypoint():
     script = (ROOT / "docker" / "entrypoint-worker.sh").read_text(encoding="utf-8")
     assert "/models/yolo11n.pt" in script
-    assert "YOLO(" in script
+    # The download must be checked before anything loads it.
+    assert "sha256sum -c" in script
+    assert "YOLO(" not in script
+
+
+def test_worker_health_check_is_the_same_everywhere(compose):
+    command = ["python", "-m", "backend.worker_health"]
+    assert compose["services"]["worker"]["healthcheck"]["test"] == ["CMD", *command]
+    dockerfile = (ROOT / "docker" / "Dockerfile.worker").read_text(encoding="utf-8")
+    assert f"CMD {json.dumps(command)}" in dockerfile
 
 
 @pytest.mark.parametrize(

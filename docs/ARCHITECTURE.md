@@ -51,7 +51,9 @@ flowchart TB
 |---|---|---|---|
 | `frontend` | Nginx + React | `127.0.0.1:${ROADVISION_PORT:-8080}` only | Serves UI; forwards cookies to API |
 | `api` | FastAPI | none (Compose network) | Enforces session + CSRF on `/api/*` except public `/health` and login/csrf helpers |
-| `worker` | Same backend image, different command | none | No HTTP; processes jobs only |
+| `worker` | Own image: backend + RoadVision CLI + FFmpeg | none | No HTTP; processes jobs only |
+
+The worker image checks the SHA-256 of `yolo11n.pt` on every start and refuses a download that does not match. While it runs, the worker updates `worker.heartbeat` in `api_data`. Its health check fails when that file is older than 30 seconds. Docker reports an unhealthy container but does not restart it.
 
 The React frontend does **not** run YOLO, OpenCV inference, or FFmpeg. Those run only in the worker (and CLI).
 
