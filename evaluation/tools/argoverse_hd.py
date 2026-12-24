@@ -66,6 +66,7 @@ GROUPS = {
 }
 SIZE_RULES = {"all": 0.0, "over_25_px": 25.0}
 MAX_IGNORED_SHARE = 0.5
+HEIGHT_BANDS = {"up_to_25": 25.0, "25_to_50": 50.0, "50_to_100": 100.0, "over_100": float("inf")}
 RESULT_FIELDS = ("frame", "track_id", "class_name", "confidence", "x1", "y1", "x2", "y2")
 COUNT_FIELDS = ("tp", "fp", "fn", "identity_switches", "fragmentations", "id_tp")
 _EPSILON = 2.220446049250313e-16
@@ -213,6 +214,27 @@ def score_drive(labels: list[dict], predictions: list[dict], group: str, min_hei
     }
 
 
+def found_by_height(labels: list[dict], predictions: list[dict], group: str) -> dict[str, dict[str, int]]:
+    """Count labeled and found objects in each band of label height, in pixels."""
+
+    counts = {band: {"labeled": 0, "found": 0} for band in HEIGHT_BANDS}
+    targets, kept = scorable_boxes(labels, predictions, group)
+    kept_by_frame = _by_frame(kept)
+    for frame, objects in _by_frame(targets).items():
+        overlaps = {}
+        for left, row in enumerate(objects):
+            for right, candidate in enumerate(kept_by_frame.get(frame, [])):
+                overlap = box_iou(row["box"], candidate["box"])
+                if overlap >= IOU_50 - _EPSILON:
+                    overlaps[(left, right)] = overlap
+        found = {left for left, _right in _maximize(overlaps)}
+        for index, row in enumerate(objects):
+            band = next(name for name, limit in HEIGHT_BANDS.items() if _height(row) <= limit)
+            counts[band]["labeled"] += 1
+            counts[band]["found"] += index in found
+    return counts
+
+
 def combine(drives: list[dict]) -> dict:
     """Pool counts over drives, as TrackEval does. Scores are not averaged."""
 
@@ -250,10 +272,11 @@ def summarize(counts: dict) -> dict:
 
 def _score_one(work: tuple[list[dict], list[dict]]) -> dict:
     labels, predictions = work
-    return {
+    scores = {
         rule: {group: score_drive(labels, predictions, group, height) for group in GROUPS}
         for rule, height in SIZE_RULES.items()
     }
+    return {**scores, "by_height": {group: found_by_height(labels, predictions, group) for group in GROUPS}}
 
 
 def load_run(labels_path: Path, results_dir: Path) -> tuple[dict, dict[str, tuple[list[dict], list[dict]]]]:
@@ -294,6 +317,16 @@ def score_results(labels_path: Path, results_dir: Path, workers: int = 1) -> dic
                 for group in GROUPS
             }
             for rule in SIZE_RULES
+        },
+        "found_by_label_height": {
+            group: {
+                band: {
+                    name: sum(item["by_height"][group][band][name] for item in scored.values())
+                    for name in ("labeled", "found")
+                }
+                for band in HEIGHT_BANDS
+            }
+            for group in GROUPS
         },
     }
 
@@ -385,6 +418,9 @@ def print_scores(report: dict) -> None:
             total = scores["all_drives"]
             values = "  ".join("  -  " if total[name] is None else f"{total[name]:.3f}" for name in columns)
             print(f"  {group:<11}{values}  {total['ground_truth_boxes']}")
+    print("found / labeled objects by label height in pixels")
+    for group, bands in report["found_by_label_height"].items():
+        print(f"  {group:<11}" + "  ".join(f"{band} {item['found']}/{item['labeled']}" for band, item in bands.items()))
 
 
 def main(argv: list[str] | None = None) -> int:

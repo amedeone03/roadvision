@@ -98,6 +98,14 @@ def test_the_height_rule_makes_small_labels_neutral():
     assert [len(rows) for rows in hd.scorable_boxes([_row(0, 1, box=small)], [], "car")] == [1, 0]
 
 
+def test_found_objects_are_counted_by_label_height():
+    small, tall = (0.0, 0.0, 50.0, 25.0), (300.0, 0.0, 500.0, 200.0)
+    labels = [_row(0, 1, box=small), _row(0, 2, box=tall), _row(1, 2, box=tall)]
+    bands = hd.found_by_height(labels, [_row(0, 5, box=tall)], "car")
+    assert bands["up_to_25"] == {"labeled": 1, "found": 0}
+    assert bands["over_100"] == {"labeled": 2, "found": 1}
+
+
 def test_drives_pool_their_counts(tmp_path):
     labels = _labels_file(tmp_path, {
         "a": (4, [(frame, 1, "car", {}) for frame in range(4)]),
