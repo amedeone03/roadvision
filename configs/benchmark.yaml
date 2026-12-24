@@ -1,0 +1,45 @@
+# Plan for scripts/benchmark_pipeline.py. See docs/BENCHMARK.md.
+#
+# kind: pipeline  runs `python -m roadvision run --profile` in a new process.
+# kind: job       queues the clip for the real worker, which also packages it.
+#
+# Paths are relative to the repository root. Configurations are interleaved, so
+# a slow drift of the machine affects all of them.
+
+runs: 5
+cooldown_seconds: 15
+# A run that starts with less idle CPU than this is flagged in the report.
+min_idle_percent: 85
+
+videos:
+  public-clip:
+    path: runs/benchmark/public-clip.mp4
+    description: 600 frames cut from a CC0 dashcam video, see docs/BENCHMARK.md
+  reference-drive:
+    path: data/videos/test_drive.mp4
+    description: The private 1,728-frame drive behind the earlier figures
+
+configurations:
+  - name: mps
+    kind: pipeline
+    video: public-clip
+    device: mps
+  - name: cpu
+    kind: pipeline
+    video: public-clip
+    device: cpu
+  - name: worker-mps
+    kind: job
+    video: public-clip
+    device: mps
+  - name: drive-mps
+    kind: pipeline
+    video: reference-drive
+    device: mps
+  - name: drive-coreml
+    kind: pipeline
+    video: reference-drive
+    backend: onnx-coreml
+    device: cpu
+    model: runs/onnx_benchmark/yolo11n.onnx
+    python: .venv-onnx/bin/python
