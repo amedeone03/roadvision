@@ -49,6 +49,10 @@ Without `--only`, every configuration in [`configs/benchmark.yaml`](../configs/b
 
 With FFmpeg 9.1 the clip’s SHA-256 is `593112c7b7d71d7123ef878508afddd2a308a4e59ddd404fb1bdd162b841771b`. Another x264 build can produce different bytes from the same frames. Compare two results only when their clip checksums match, or copy the clip between the machines.
 
+## Compare two versions
+
+Clone the repository once per version, check out the commit, and copy `yolo11n.pt` into each clone. In a copy of the plan, give each configuration a `checkout` folder. The versions then take turns in one run, and the report says whether they wrote the same observations and events. `environment` sets variables, such as `OMP_NUM_THREADS`, for one configuration.
+
 ## What is measured
 
 | Figure | Meaning |
