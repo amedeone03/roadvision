@@ -341,7 +341,7 @@ def run_video(
                 frame_number += 1
 
                 with profiler.span("lane_detection_ms"):
-                    _, lane_info = detect_lane(frame)
+                    _, lane_info = detect_lane(frame, draw=False)
 
                 geometry_valid = bool(lane_info["valid"])
 
