@@ -68,7 +68,7 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, password_hash: str) -> bool:
     try:
         return _password_hasher.verify(password_hash, password)
-    except (VerifyMismatchError, InvalidHashError):
+    except (VerifyMismatchError, InvalidHashError, UnicodeEncodeError):
         return False
 
 
@@ -188,7 +188,10 @@ def authenticate_admin(username: str, password: str) -> bool:
 
     expected_user = settings.ADMIN_USERNAME
     expected_hash = settings.ADMIN_PASSWORD_HASH
-    user_ok = secrets.compare_digest(username.strip(), expected_user)
+    # compare_digest rejects non-ASCII strings, so compare bytes.
+    user_ok = secrets.compare_digest(
+        username.strip().encode("utf-8", "surrogatepass"), expected_user.encode("utf-8")
+    )
     password_ok = verify_password(password, expected_hash)
     return bool(user_ok and password_ok)
 

@@ -1,6 +1,7 @@
 """Local API settings. Tests may override these attributes."""
 
 import os
+import re
 from pathlib import Path
 
 # Uploaded videos are stored under <UPLOAD_ROOT>/<video_id>/video.mp4.
@@ -61,8 +62,17 @@ TRUSTED_ORIGINS = tuple(
 )
 
 # Optional Host header allow-list (comma-separated). Empty disables TrustedHostMiddleware.
-_TRUSTED_HOSTS = os.environ.get("ROADVISION_TRUSTED_HOSTS", "").strip()
-TRUSTED_HOSTS = tuple(h.strip() for h in _TRUSTED_HOSTS.split(",") if h.strip())
+# Ports are ignored, because the middleware compares hostnames only.
+def parse_trusted_hosts(raw: str) -> tuple[str, ...]:
+    hosts = [re.sub(r"(?<=[^:]):\d+$", "", item.strip()) for item in raw.split(",")]
+    hosts = [host for host in hosts if host]
+    if not hosts:
+        return ()
+    # The container health check and the SSH tunnel both use a loopback name.
+    return tuple(dict.fromkeys([*hosts, "127.0.0.1", "localhost"]))
+
+
+TRUSTED_HOSTS = parse_trusted_hosts(os.environ.get("ROADVISION_TRUSTED_HOSTS", ""))
 
 # OpenAPI /docs and /redoc (disable for tighter production demos).
 ENABLE_DOCS = os.environ.get("ROADVISION_ENABLE_DOCS", "false").strip().lower() in {

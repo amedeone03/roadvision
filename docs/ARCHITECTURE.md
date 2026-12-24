@@ -68,7 +68,7 @@ The React frontend does **not** run YOLO, OpenCV inference, or FFmpeg. Those run
 
 - Unauthenticated clients receive **401** on upload/job/summary/artifact routes.
 - `/health` remains public and minimal.
-- CSRF: double-submit cookie + `X-CSRF-Token` + `ROADVISION_TRUSTED_ORIGINS`.
+- CSRF: `X-CSRF-Token` + `ROADVISION_TRUSTED_ORIGINS`. The token is derived from the session, so all tabs share it; before login it is a double-submit cookie.
 - OpenAPI `/docs` is disabled unless `ROADVISION_ENABLE_DOCS=true`.
 
 ## What this architecture is not

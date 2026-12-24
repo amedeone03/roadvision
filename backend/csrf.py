@@ -1,7 +1,8 @@
 """CSRF defense for cookie-authenticated state changes.
 
 Combines:
-1. Double-submit cookie + X-CSRF-Token header (readable cookie for the SPA).
+1. X-CSRF-Token header. With a session, the token is derived from the session,
+   so every tab shares it. Before login it is a double-submit cookie.
 2. Origin / Referer allow-list checks against ROADVISION_TRUSTED_ORIGINS.
 
 SameSite alone is not treated as sufficient.
@@ -9,6 +10,8 @@ SameSite alone is not treated as sufficient.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import secrets
 from urllib.parse import urlparse
 
@@ -16,6 +19,7 @@ from fastapi import HTTPException, Request, Response
 from itsdangerous import BadSignature, SignatureExpired, URLSafeSerializer
 
 from backend import settings
+from backend.auth import read_session_id
 
 
 def _serializer() -> URLSafeSerializer:
@@ -24,6 +28,26 @@ def _serializer() -> URLSafeSerializer:
 
 def issue_csrf_token() -> str:
     return secrets.token_urlsafe(32)
+
+
+def session_csrf_token(session_id: str) -> str:
+    """Token that stays the same for the whole session."""
+
+    return hmac.new(
+        settings.SESSION_SECRET.encode("utf-8"),
+        f"roadvision-csrf-session-v1:{session_id}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def current_csrf_token(request: Request) -> str:
+    """Return the token this browser should use, without replacing a valid one."""
+
+    session_id = read_session_id(request)
+    if session_id is not None:
+        return session_csrf_token(session_id)
+    existing = unsign_csrf_cookie(request.cookies.get(settings.CSRF_COOKIE_NAME))
+    return existing or issue_csrf_token()
 
 
 def sign_csrf_token(token: str) -> str:
@@ -92,9 +116,13 @@ def validate_origin(request: Request) -> None:
 
 def require_csrf(request: Request) -> None:
     validate_origin(request)
-    cookie_token = unsign_csrf_cookie(request.cookies.get(settings.CSRF_COOKIE_NAME))
+    session_id = read_session_id(request)
+    if session_id is not None:
+        expected = session_csrf_token(session_id)
+    else:
+        expected = unsign_csrf_cookie(request.cookies.get(settings.CSRF_COOKIE_NAME))
     header_token = request.headers.get(settings.CSRF_HEADER_NAME)
-    if not cookie_token or not header_token:
+    if not expected or not header_token:
         raise HTTPException(status_code=403, detail="csrf validation failed")
-    if not secrets.compare_digest(cookie_token, header_token):
+    if not secrets.compare_digest(expected.encode("utf-8"), header_token.encode("utf-8")):
         raise HTTPException(status_code=403, detail="csrf validation failed")

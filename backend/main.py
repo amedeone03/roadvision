@@ -20,9 +20,10 @@ from backend.auth import (
     validate_auth_configuration,
 )
 from backend.csrf import (
-    clear_csrf_cookie,
+    current_csrf_token,
     issue_csrf_token,
     require_csrf,
+    session_csrf_token,
     set_csrf_cookie,
 )
 from backend.jobs import create_job, ensure_database, fetch_job, public_job_view
@@ -138,15 +139,15 @@ def health():
 
 
 @app.get("/api/auth/csrf", response_model=SessionResponse)
-def get_csrf_token(response: Response):
-    token = issue_csrf_token()
+def get_csrf_token(request: Request, response: Response):
+    token = current_csrf_token(request)
     set_csrf_cookie(response, token)
     return SessionResponse(authenticated=False, username=None, csrf_token=token)
 
 
 @app.get("/api/auth/session", response_model=SessionResponse)
 def get_session(request: Request, response: Response):
-    token = issue_csrf_token()
+    token = current_csrf_token(request)
     set_csrf_cookie(response, token)
     session_id = read_session_id(request)
     if session_id is None:
@@ -172,7 +173,7 @@ def login(body: LoginRequest, request: Request, response: Response):
     clear_login_failures(request)
     session_id = create_session()
     set_session_cookie(response, session_id)
-    token = issue_csrf_token()
+    token = session_csrf_token(session_id)
     set_csrf_cookie(response, token)
     logger.info("login succeeded")
     return SessionResponse(

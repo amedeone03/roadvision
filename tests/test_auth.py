@@ -308,3 +308,93 @@ def test_missing_auth_configuration_fails_closed(monkeypatch):
 def test_hash_password_helper_roundtrip():
     hashed = hash_password("another-secret")
     assert hashed.startswith("$argon2")
+
+
+def test_second_tab_does_not_break_the_first(api_env):
+    first_tab = login_client(client)["csrf_token"]
+    second_tab = client.get("/api/auth/session").json()["csrf_token"]
+    assert second_tab == first_tab
+    assert client.get("/api/auth/csrf").json()["csrf_token"] == first_tab
+
+    headers = {"X-CSRF-Token": first_tab, "Origin": "http://testserver"}
+    created = client.post("/api/jobs", json={"video_id": "not-a-uuid"}, headers=headers)
+    assert created.status_code == 400  # past the CSRF check
+    assert client.post("/api/auth/logout", headers=headers).status_code == 200
+    assert client.get("/api/auth/session").json()["authenticated"] is False
+
+
+def test_csrf_token_belongs_to_one_session(api_env):
+    with TestClient(app) as other:
+        other_token = login_client(other)["csrf_token"]
+    own_token = login_client(client)["csrf_token"]
+    assert own_token != other_token
+
+    anonymous = TestClient(app).get("/api/auth/csrf").json()["csrf_token"]
+    for token in (other_token, anonymous, "é"):
+        response = client.post(
+            "/api/auth/logout",
+            headers={"X-CSRF-Token": token.encode("utf-8"), "Origin": "http://testserver"},
+        )
+        assert response.status_code == 403
+    assert client.get("/api/auth/session").json()["authenticated"] is True
+
+
+@pytest.mark.parametrize("username", ["amédée", "管理者", "admin\u200b"])
+def test_non_ascii_username_is_a_counted_failed_login(api_env, monkeypatch, username):
+    monkeypatch.setattr(settings, "LOGIN_RATE_LIMIT_ATTEMPTS", 1)
+    with TestClient(app) as fresh:
+        body = {"username": username, "password": TEST_ADMIN_PASSWORD}
+        first = fresh.post("/api/auth/login", json=body, headers=csrf_headers(fresh))
+        second = fresh.post("/api/auth/login", json=body, headers=csrf_headers(fresh))
+    assert first.status_code == 401
+    assert first.json()["detail"] == "invalid credentials"
+    assert second.status_code == 429
+
+
+def test_non_ascii_admin_username_can_sign_in(api_env, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_USERNAME", "amédée")
+    with TestClient(app) as fresh:
+        assert login_client(fresh, username="amédée")["username"] == "amédée"
+
+
+def test_lone_surrogates_in_login_do_not_cause_a_server_error(api_env):
+    with TestClient(app, raise_server_exceptions=False) as fresh:
+        headers = {**csrf_headers(fresh), "Content-Type": "application/json"}
+        for body in (
+            b'{"username": "\\ud800", "password": "x"}',
+            b'{"username": "admin", "password": "\\ud800"}',
+        ):
+            assert fresh.post("/api/auth/login", content=body, headers=headers).status_code < 500
+
+
+def _host_status(raw_setting: str, host: str) -> int:
+    from fastapi import FastAPI
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+    probe = FastAPI()
+    probe.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=list(settings.parse_trusted_hosts(raw_setting))
+    )
+    probe.get("/health")(lambda: {"status": "ok"})
+    return TestClient(probe).get("/health", headers={"Host": host}).status_code
+
+
+def test_trusted_hosts_accept_ports_and_keep_the_health_check_working():
+    assert settings.parse_trusted_hosts("") == ()
+    assert settings.parse_trusted_hosts(" , ") == ()
+
+    for raw in ("roadvision.example.com", "roadvision.example.com:8080"):
+        assert _host_status(raw, "roadvision.example.com") == 200
+        assert _host_status(raw, "roadvision.example.com:8080") == 200
+        assert _host_status(raw, "127.0.0.1:8000") == 200  # container health check
+        assert _host_status(raw, "evil.example") == 400
+
+
+@pytest.mark.parametrize("template", [".env.example", ".env.azure.example"])
+def test_trusted_host_templates_work_as_written(template):
+    text = (Path(__file__).resolve().parents[1] / template).read_text(encoding="utf-8")
+    lines = [line for line in text.splitlines() if "ROADVISION_TRUSTED_HOSTS=" in line]
+    assert len(lines) == 1
+    value = lines[0].split("=", 1)[1]
+    assert ":" not in value
+    assert _host_status(value, f"{value}:443") == 200
