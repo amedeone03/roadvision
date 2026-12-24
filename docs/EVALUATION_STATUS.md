@@ -7,17 +7,18 @@ RoadVision separates **operational tests** (API, worker, auth, Docker, CI) from 
 - Frozen independent evaluation dataset preparation (`independent-0.1.0-freeze-1` manifests and protocols under `evaluation/`)
 - Annotation and quality-control tooling (CVAT workflows, QC scripts)
 - Metric calculation infrastructure for a development subset
-- An Argoverse-HD runner and scorer, with tracking metrics that match TrackEval on made-up tracks ([argoverse_hd.md](../evaluation/argoverse_hd.md)). RoadVision has not been scored on it yet
+- Detection and tracking scores on the public Argoverse-HD validation set, with metrics that match TrackEval ([argoverse_hd.md](../evaluation/argoverse_hd.md)). At IoU 0.50, vehicles score HOTA 0.427, precision 0.928 and recall 0.390, and people score HOTA 0.231, precision 0.859 and recall 0.177
 - Model-assisted development evaluation and proxy diagnostics
 - Exploratory Phase 7 audit notes on a small manually reviewed set ([phase7_evaluation.md](phase7_evaluation.md), [phase8_integration.md](phase8_integration.md))
 
 ## What is not complete
 
 - Independent annotation/adjudication on the development subset was **not fully completed**
-- Verified held-out detection/tracking accuracy has **not** been established
+- Accuracy on the project's own held-out recordings has **not** been established. The Argoverse-HD scores cover 24 drives in two US cities, not those recordings
+- Lane and approach-evidence accuracy has **not** been measured on any independent labels
 - Scoring gates that require adjudication files remain closed (`score_development_subset.py` exits without approvals)
 
-Until adjudication artifacts such as `evaluation/development_subset_approvals.csv` and `evaluation/development_subset_adjudicated.csv` exist, treat every accuracy-looking table as **engineering or proxy output**, not a published benchmark.
+Until adjudication artifacts such as `evaluation/development_subset_approvals.csv` and `evaluation/development_subset_adjudicated.csv` exist, treat every accuracy-looking table except the Argoverse-HD results as **engineering or proxy output**, not a published benchmark.
 
 ## Proxy metrics policy
 
@@ -43,6 +44,6 @@ They are **not**:
 | Kind | Examples | Says about driving safety? |
 |---|---|---|
 | Operational | pytest, Vitest, auth 401/CSRF, Docker health, Azure job completed, Range 206 | No |
-| Scientific | Held-out mAP, IDF1, HOTA, adjudicated lane accuracy | Only after independent verification (not yet) |
+| Scientific | IDF1 and HOTA on Argoverse-HD (measured); scores on the project's held-out recordings and adjudicated lane accuracy (not yet) | No. They describe perception quality on the scored recordings only |
 
 Passing CI means the software behaves as implemented. It does **not** certify perception quality for vehicles.

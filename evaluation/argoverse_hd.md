@@ -2,7 +2,7 @@
 
 Argoverse-HD gives RoadVision detection and tracking labels that nobody on this project drew. It adds 2D boxes and track ids to the front camera of Argoverse 1.1. We use its validation set: 24 city drives, 15,062 frames at 30 fps, 1920×1200 pixels.
 
-**No RoadVision score on it exists yet.**
+**RoadVision was scored on it on 25 December 2026.** Most vehicle and person boxes it reports are right (precision 0.928 and 0.859), but it misses 61% of the labeled vehicle boxes and 82% of the labeled person boxes. See [Results](#results).
 
 ## Terms
 
@@ -47,6 +47,68 @@ These were fixed before any result was seen.
 - 13,182 labels across all eight classes mark crowds. They are not targets, and unmatched predictions mostly inside one are dropped.
 - `all` scores every other label. `over_25_px` treats labels 25 pixels tall or less as neither right nor wrong. That limit is KITTI's.
 
+Found objects by label height were added after the first 11 drives were scored. That table explains the scores and does not change them.
+
+## Results
+
+All 24 drives and all 15,062 frames were processed. Every number below is in `scores.json`, which the two commands above produce.
+
+Configuration: commit `f85fe9a`, the stock `yolo11n.pt` (SHA-256 `0ebbc80d…`) and `configs/roadvision.yaml` unchanged, so a detection threshold of 0.25 and ByteTrack. Software: Python 3.12.16, PyTorch 2.15.0 on Apple MPS, Ultralytics 8.4.193. Nothing was trained or tuned on these drives.
+
+Rule `all`, every label that is not a crowd:
+
+| Class | HOTA | IDF1 | MOTA | Precision | Recall | Labeled boxes | Labeled tracks |
+|---|---|---|---|---|---|---|---|
+| vehicle | 0.427 | 0.492 | 0.357 | 0.928 | 0.390 | 166,942 | 1,032 |
+| car | 0.401 | 0.468 | 0.308 | 0.854 | 0.376 | 136,312 | 882 |
+| bus | 0.582 | 0.611 | 0.436 | 0.915 | 0.483 | 11,330 | 33 |
+| truck | 0.183 | 0.169 | 0.043 | 0.616 | 0.135 | 19,300 | 117 |
+| person | 0.231 | 0.269 | 0.147 | 0.859 | 0.177 | 31,653 | 259 |
+| bicycle | 0.217 | 0.243 | 0.049 | 0.594 | 0.161 | 984 | 10 |
+| motorcycle | 0.072 | 0.020 | -0.036 | 0.182 | 0.010 | 960 | 7 |
+
+Rule `over_25_px`:
+
+| Class | HOTA | IDF1 | MOTA | Precision | Recall | Labeled boxes |
+|---|---|---|---|---|---|---|
+| vehicle | 0.494 | 0.584 | 0.460 | 0.929 | 0.502 | 129,020 |
+| car | 0.473 | 0.569 | 0.412 | 0.856 | 0.502 | 101,186 |
+| bus | 0.603 | 0.641 | 0.470 | 0.915 | 0.520 | 10,520 |
+| truck | 0.193 | 0.185 | 0.048 | 0.616 | 0.151 | 17,314 |
+| person | 0.249 | 0.299 | 0.166 | 0.859 | 0.201 | 27,862 |
+| bicycle | 0.220 | 0.250 | 0.050 | 0.594 | 0.166 | 952 |
+| motorcycle | 0.078 | 0.023 | -0.044 | 0.182 | 0.013 | 797 |
+
+Bicycles and motorcycles have 10 and 7 labeled tracks, too few to draw conclusions from.
+
+### Where it fails
+
+Share of labeled objects found, by label height in pixels:
+
+| Class | Up to 25 | 25 to 50 | 50 to 100 | Over 100 |
+|---|---|---|---|---|
+| vehicle | 1.0% | 19.1% | 54.2% | 87.0% |
+| truck | 0.0% | 0.0% | 10.3% | 32.3% |
+| person | 0.0% | 0.8% | 13.4% | 63.5% |
+
+- **Small and distant objects are the main failure.** Vehicles over 100 pixels tall are mostly found, and those under 25 almost never.
+- **People are found late.** Below 50 pixels they are almost never reported.
+- **Trucks are weak at every size.** Truck recall is 0.135 while the pooled vehicle recall is 0.390. The classes are defined differently (see the scoring rules), so part of this is naming rather than missed vehicles.
+- **Drives differ widely.** Vehicle HOTA runs from 0.261 (drive `e9a96218`) to 0.580 (`33737504`). One average does not predict a new recording.
+
+### A lower detection threshold
+
+ByteTrack can use weak detections (0.10 to 0.25) to continue a track, but the 0.25 detection threshold removes them first. The second run used `--confidence 0.10` and changed nothing else. Rule `all`:
+
+| Class | Threshold | HOTA | IDF1 | MOTA | Precision | Recall | False boxes | Identity switches |
+|---|---|---|---|---|---|---|---|---|
+| vehicle | 0.25 | 0.427 | 0.492 | 0.357 | 0.928 | 0.390 | 5,063 | 530 |
+| vehicle | 0.10 | 0.430 | 0.494 | 0.362 | 0.908 | 0.406 | 6,860 | 483 |
+| person | 0.25 | 0.231 | 0.269 | 0.147 | 0.859 | 0.177 | 918 | 52 |
+| person | 0.10 | 0.235 | 0.277 | 0.142 | 0.809 | 0.188 | 1,410 | 47 |
+
+Vehicle HOTA rose on 19 of 24 drives and fell on 5. The gain is about 0.003, while false boxes rose by 35% for vehicles and 54% for people. That does not justify changing the default, so it stays at 0.25.
+
 ## Limits to state beside any score
 
 - The authors warn that some tracks are split at segment boundaries and that track ids can be noisy. This lowers association scores for any tracker.
@@ -62,7 +124,7 @@ These were fixed before any result was seen.
 python evaluation/tools/crosscheck_trackeval.py --synthetic
 ```
 
-Random made-up tracks test the arithmetic only. Repeat the check on real results with `--labels` and `--results`.
+Random made-up tracks test the arithmetic only. `--labels` and `--results` repeat the check on real results. For the two runs above it compared 4,444 and 4,452 values: 0 disagreements, largest score difference 2.2e-16.
 
 Reading TrackEval's source first showed three differences in the older `metrics.py`, now corrected:
 
