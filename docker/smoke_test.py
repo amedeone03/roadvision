@@ -20,6 +20,7 @@ import http.cookiejar
 import json
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import tempfile
@@ -55,6 +56,12 @@ def check(condition: bool, message: str) -> None:
 
 def step(message: str) -> None:
     print(f"\n==> {message}", flush=True)
+
+
+def free_port() -> int:
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
 
 
 class Stack:
@@ -315,8 +322,8 @@ def run(stack: Stack, work_dir: Path, port: int) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build and test the RoadVision containers.")
-    parser.add_argument("--port", type=int, default=18080, help="local port for the test stack")
-    port = parser.parse_args().port
+    parser.add_argument("--port", type=int, help="local port for the test stack (default: a free one)")
+    port = parser.parse_args().port or free_port()
 
     with tempfile.TemporaryDirectory(prefix="roadvision-smoke-") as directory:
         work_dir = Path(directory)
