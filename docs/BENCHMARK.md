@@ -2,6 +2,26 @@
 
 One command measures the pipeline and the web worker several times and saves a raw JSON file. The report is generated from that file alone. This measures speed, not detection accuracy.
 
+## Results on 24 December 2026
+
+Measured on an Apple M4 with 16 GiB, on battery power, at commit `1099256`. All 25 runs succeeded. Figures are medians of five runs, with the lowest and highest in brackets. The [full report](benchmarks/2026-12-24-apple-m4.md) is generated from the [raw JSON](benchmarks/2026-12-24-apple-m4.json).
+
+| Setup | Video | Startup, s | Steady rate, FPS | Pipeline rate, FPS |
+|---|---|---:|---:|---:|
+| PyTorch on the GPU (`mps`) | Public clip, 600 frames | 2.69 (2.59–2.89) | 33.48 (32.91–34.85) | 31.01 (30.58–32.30) |
+| PyTorch on the CPU | Public clip, 600 frames | 1.93 (1.80–2.29) | 28.92 (26.51–29.18) | 27.16 (24.67–27.22) |
+| PyTorch on the GPU (`mps`) | Reference drive, 1,728 frames | 2.18 (2.05–2.87) | 38.23 (37.31–39.16) | 36.93 (36.48–38.31) |
+| ONNX Runtime with Core ML | Reference drive, 1,728 frames | 2.67 (2.63–2.99) | 48.14 (46.25–49.32) | 45.72 (43.66–46.75) |
+
+- **Core ML compared with PyTorch on the GPU:** 1.26 times the steady rate and 1.24 times the pipeline rate, with no overlap between the ranges. The earlier single pair of runs gave 1.157 times the pipeline rate (42.99 against 37.15 FPS). The two backends still do not produce the same result: 2,668 observations against 2,656 on this drive.
+- **Worker job on the public clip:** 25.87 s (25.11–26.57) from queued to completed. Analysis took 20.30 s and H.264 packaging 4.87 s. The idle worker’s polling added 0.18 to 1.80 s.
+- **Largest stages on the public clip with `mps`:** inference and tracking 14.24 ms per frame, lane detection 8.74 ms, writing the first video 5.34 ms, of 29.87 ms in total.
+- **Repeatability:** within each setup, all five runs wrote identical observations and events.
+
+Eight of the 25 runs started with less than 85% idle CPU. Four of those were `mps` on the public clip and one was on the reference drive. Docker Desktop was open, with idle RoadVision and CVAT containers. Treat these as figures for a laptop in normal use, not for an isolated machine.
+
+These figures do not apply to Azure. The documented [Azure run](AZURE_PERFORMANCE.md) is still a single run on another video.
+
 ## Run it
 
 The benchmark needs FFmpeg, the project’s Python environment and `yolo11n.pt` in the repository root.

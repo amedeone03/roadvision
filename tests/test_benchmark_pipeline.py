@@ -181,3 +181,13 @@ def test_run_saves_after_every_run_and_records_failures(tmp_path, monkeypatch):
     assert [run["status"] for run in document["runs"]] == ["ok", "failed", "ok"]
     assert document["runs"][1]["error"] == "<repo>/secret failed"
     assert document["finished_at"]
+
+
+@pytest.mark.parametrize("raw", sorted((ROOT / "docs" / "benchmarks").glob("*.json")),
+                         ids=lambda path: path.stem)
+def test_published_report_matches_its_raw_data(raw):
+    document = json.loads(raw.read_text(encoding="utf-8"))
+    published = raw.with_suffix(".md").read_text(encoding="utf-8")
+    assert benchmark.render_report(document) == published
+    assert all(row["runs"] >= benchmark.MINIMUM_RUNS for row in benchmark.summarize(document))
+    assert "/Users/" not in raw.read_text(encoding="utf-8")
