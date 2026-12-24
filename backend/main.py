@@ -26,7 +26,14 @@ from backend.csrf import (
     session_csrf_token,
     set_csrf_cookie,
 )
-from backend.jobs import create_job, ensure_database, fetch_job, public_job_view
+from backend.jobs import (
+    create_job,
+    ensure_database,
+    fetch_job,
+    fetch_recent_jobs,
+    public_job_view,
+    repackage_job,
+)
 from backend.limits import (
     clear_login_failures,
     enforce_login_rate_limit,
@@ -94,6 +101,15 @@ class JobStatusResponse(BaseModel):
     error: str | None = None
     artifacts: list[str] = Field(default_factory=list)
     playback_available: bool = False
+    filename: str | None = None
+    # True when the analysis files can be downloaded, even if packaging failed.
+    results_available: bool = False
+    can_repackage: bool = False
+
+
+class JobListResponse(BaseModel):
+    jobs: list[JobStatusResponse]
+    total: int
 
 
 class JobSummaryResponse(BaseModel):
@@ -233,6 +249,18 @@ def create_processing_job(
         "status": view["status"],
         "created_at": view["created_at"],
     }
+
+
+@app.get("/api/jobs", response_model=JobListResponse)
+def list_processing_jobs(_session: RequireSession, limit: int = Query(50, ge=1, le=100)):
+    jobs, total = fetch_recent_jobs(limit)
+    return {"jobs": [public_job_view(job) for job in jobs], "total": total}
+
+
+@app.post("/api/jobs/{job_id}/repackage", response_model=JobStatusResponse, status_code=202)
+def repackage_processing_job(job_id: str, request: Request, _session: RequireSession):
+    require_csrf(request)
+    return public_job_view(repackage_job(job_id))
 
 
 @app.get("/api/jobs/{job_id}", response_model=JobStatusResponse)

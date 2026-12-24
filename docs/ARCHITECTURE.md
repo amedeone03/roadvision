@@ -63,6 +63,7 @@ The React frontend does **not** run YOLO, OpenCV inference, or FFmpeg. Those run
 4. **Process (async)** — worker exclusive-locks `worker.lock`, claims job, runs CLI into `runs/jobs/<job_id>/` (`jobs_data`), then packages `playback.mp4`.
 5. **Complete (async → sync visible)** — job marked `completed` only after packaging validation; UI polls and then streams playback with HTTP Range.
 6. **Failure** — timeouts, crashes, or packaging errors mark `failed`; analysis artifacts may remain on disk; incomplete playback files are removed.
+7. **Retry packaging** — if all four analysis files are complete, they stay downloadable and `POST /api/jobs/<job_id>/repackage` queues the job again. The worker then only packages it; inference does not run.
 
 ## Authentication boundary
 

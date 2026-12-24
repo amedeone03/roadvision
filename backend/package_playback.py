@@ -1,4 +1,7 @@
-"""Generate playback.mp4 for an existing completed job without re-running inference.
+"""Generate playback.mp4 for a finished analysis without re-running inference.
+
+Works for completed jobs and for failed jobs whose analysis files are complete.
+A failed job becomes completed.
 
 Usage:
 
@@ -17,9 +20,10 @@ from backend.db import (
     connect,
     get_job,
     init_db,
+    mark_completed,
     update_artifacts,
 )
-from backend.jobs import is_uuid, job_output_dir
+from backend.jobs import has_complete_analysis, is_uuid, job_output_dir
 from backend.video_packaging import PackagingError, is_valid_playback, package_for_browser
 
 
@@ -32,8 +36,9 @@ def package_existing_job(job_id: str, *, force: bool = False) -> dict:
         job = get_job(connection, job_id)
         if job is None:
             raise ValueError("unknown job_id")
-        if job["status"] != "completed":
-            raise ValueError("job is not completed")
+        repairing = job["status"] == "failed" and has_complete_analysis(job)
+        if job["status"] != "completed" and not repairing:
+            raise ValueError("job is not completed and has no complete analysis")
 
         output_dir = job_output_dir(job_id)
         annotated = output_dir / "annotated.mp4"
@@ -41,7 +46,7 @@ def package_existing_job(job_id: str, *, force: bool = False) -> dict:
             raise ValueError("annotated.mp4 is missing for this job")
 
         playback = output_dir / PLAYBACK_ARTIFACT
-        if not force and is_valid_playback(playback):
+        if not repairing and not force and is_valid_playback(playback):
             current = list(job.get("artifacts") or [])
             if PLAYBACK_ARTIFACT not in current:
                 updated = update_artifacts(
@@ -66,7 +71,10 @@ def package_existing_job(job_id: str, *, force: bool = False) -> dict:
         # Keep the four analysis artifacts plus playback; do not rewrite timestamps.
         present = [name for name in REQUIRED_ARTIFACTS if (output_dir / name).is_file()]
         artifacts = present + [PLAYBACK_ARTIFACT]
-        updated = update_artifacts(connection, job_id, artifacts=artifacts)
+        if repairing:
+            updated = mark_completed(connection, job_id, artifacts=artifacts)
+        else:
+            updated = update_artifacts(connection, job_id, artifacts=artifacts)
         return {
             "job_id": job_id,
             "status": "packaged",
@@ -77,9 +85,9 @@ def package_existing_job(job_id: str, *, force: bool = False) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Create browser-compatible playback.mp4 for a completed job.",
+        description="Create browser-compatible playback.mp4 for a finished analysis.",
     )
-    parser.add_argument("job_id", help="Completed job UUID")
+    parser.add_argument("job_id", help="Job UUID")
     parser.add_argument(
         "--force",
         action="store_true",

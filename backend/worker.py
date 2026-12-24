@@ -19,7 +19,9 @@ On SIGTERM or SIGINT the worker stops its active subprocess, marks the job
 failed, and only then releases the lock. Subprocess output is kept in worker.log
 in the job folder; the API does not serve that file.
 
-There is no automatic retry of expensive inference; failed jobs stay failed.
+There is no automatic retry of expensive inference; failed jobs stay failed until
+the user retries packaging. A claimed job that already lists all four analysis
+artifacts is such a retry: the worker only packages it.
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ from backend.db import (
     claim_next_job,
     connect,
     fail_abandoned_running_jobs,
+    has_recorded_analysis,
     init_db,
     mark_completed,
     mark_failed,
@@ -317,6 +320,11 @@ def process_claimed_job(connection, job: dict) -> dict:
     input_path = settings.UPLOAD_ROOT / video_id / STORED_FILENAME
     output_dir = settings.JOB_OUTPUT_ROOT / job_id
 
+    if has_recorded_analysis(job):
+        logger.info("packaging retry started job_id=%s", job_id)
+        _append_log(output_dir, "retrying browser packaging")
+        return _package_job(connection, job_id, output_dir)
+
     logger.info("processing started job_id=%s video_id=%s", job_id, video_id)
 
     if not input_path.is_file():
@@ -332,6 +340,10 @@ def process_claimed_job(connection, job: dict) -> dict:
         logger.error("processing failed job_id=%s reason=%s", job_id, sanitize_error(str(exc)))
         return mark_failed(connection, job_id, error=sanitize_error(str(exc)))
 
+    return _package_job(connection, job_id, output_dir)
+
+
+def _package_job(connection, job_id: str, output_dir: Path) -> dict:
     analysis_artifacts = list_present_artifacts(output_dir)
     try:
         package_for_browser(output_dir)
