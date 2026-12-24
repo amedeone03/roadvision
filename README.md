@@ -114,6 +114,8 @@ Operational verification — **not** a scientific accuracy benchmark.
 
 Source: [docs/AZURE_PERFORMANCE.md](docs/AZURE_PERFORMANCE.md).
 
+Repeated local measurements, with the raw data and the command: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
 Lane labels and approach-evidence episodes remain **experimental**. They are **not** validated collision warnings, near-miss detections, or physical TTC. Evaluation status: [docs/EVALUATION_STATUS.md](docs/EVALUATION_STATUS.md).
 
 ## Engineering decisions

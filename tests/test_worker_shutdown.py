@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import signal
 import subprocess
@@ -288,3 +289,34 @@ def test_packaging_failure_is_added_to_the_log(worker_env, monkeypatch):
     assert job["error"].endswith("encoder exploded")
     log = (settings.JOB_OUTPUT_ROOT / job_id / worker_module.WORKER_LOG).read_text()
     assert log.count("banner") == 200
+
+
+def test_completed_job_records_stage_timings(worker_env, monkeypatch):
+    def analyze(_source, output_dir):
+        output_dir.mkdir(parents=True)
+        for name in REQUIRED_ARTIFACTS:
+            (output_dir / name).write_text("data")
+
+    monkeypatch.setattr(worker_module, "run_roadvision", analyze)
+    monkeypatch.setattr(worker_module, "package_for_browser", lambda output_dir: None)
+    before = time.time()
+    job_id = _queue_job()
+    with connect() as connection:
+        assert worker_module.poll_once(connection)["status"] == "completed"
+    path = settings.JOB_OUTPUT_ROOT / job_id / worker_module.TIMINGS_FILE
+    timings = json.loads(path.read_text(encoding="utf-8"))
+    assert before - 1 <= timings["claimed_at"] <= time.time() + 1
+    assert timings["analysis_seconds"] >= 0
+    assert timings["packaging_seconds"] >= 0
+
+
+def test_unwritable_timings_do_not_fail_the_job(worker_env, monkeypatch):
+    def analyze(_source, output_dir):
+        (output_dir / worker_module.TIMINGS_FILE).mkdir(parents=True)
+
+    monkeypatch.setattr(worker_module, "run_roadvision", analyze)
+    monkeypatch.setattr(worker_module, "package_for_browser", lambda output_dir: None)
+    job_id = _queue_job()
+    with connect() as connection:
+        worker_module.poll_once(connection)
+    assert _job(job_id)["status"] == "completed"
