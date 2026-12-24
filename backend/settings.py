@@ -1,6 +1,7 @@
 """Local API settings. Tests may override these attributes."""
 
 import os
+import re
 from pathlib import Path
 
 # Uploaded videos are stored under <UPLOAD_ROOT>/<video_id>/video.mp4.
@@ -8,6 +9,10 @@ UPLOAD_ROOT = Path(os.environ.get("ROADVISION_UPLOAD_DIR", "data/uploads"))
 
 # Reject any upload larger than this many bytes. Default: 100 MB.
 MAX_UPLOAD_BYTES = int(os.environ.get("ROADVISION_MAX_UPLOAD_BYTES", str(100 * 1024 * 1024)))
+
+# Reject longer videos, so that one upload cannot hold the only worker until the
+# job timeout. Default: 10 minutes. 0 disables the check.
+MAX_VIDEO_SECONDS = float(os.environ.get("ROADVISION_MAX_VIDEO_SECONDS", "600"))
 
 # Read the request body in chunks so large files are not held in memory.
 UPLOAD_CHUNK_SIZE = 1024 * 1024
@@ -61,8 +66,17 @@ TRUSTED_ORIGINS = tuple(
 )
 
 # Optional Host header allow-list (comma-separated). Empty disables TrustedHostMiddleware.
-_TRUSTED_HOSTS = os.environ.get("ROADVISION_TRUSTED_HOSTS", "").strip()
-TRUSTED_HOSTS = tuple(h.strip() for h in _TRUSTED_HOSTS.split(",") if h.strip())
+# Ports are ignored, because the middleware compares hostnames only.
+def parse_trusted_hosts(raw: str) -> tuple[str, ...]:
+    hosts = [re.sub(r"(?<=[^:]):\d+$", "", item.strip()) for item in raw.split(",")]
+    hosts = [host for host in hosts if host]
+    if not hosts:
+        return ()
+    # The container health check and the SSH tunnel both use a loopback name.
+    return tuple(dict.fromkeys([*hosts, "127.0.0.1", "localhost"]))
+
+
+TRUSTED_HOSTS = parse_trusted_hosts(os.environ.get("ROADVISION_TRUSTED_HOSTS", ""))
 
 # OpenAPI /docs and /redoc (disable for tighter production demos).
 ENABLE_DOCS = os.environ.get("ROADVISION_ENABLE_DOCS", "false").strip().lower() in {

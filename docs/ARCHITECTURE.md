@@ -63,12 +63,13 @@ The React frontend does **not** run YOLO, OpenCV inference, or FFmpeg. Those run
 4. **Process (async)** — worker exclusive-locks `worker.lock`, claims job, runs CLI into `runs/jobs/<job_id>/` (`jobs_data`), then packages `playback.mp4`.
 5. **Complete (async → sync visible)** — job marked `completed` only after packaging validation; UI polls and then streams playback with HTTP Range.
 6. **Failure** — timeouts, crashes, or packaging errors mark `failed`; analysis artifacts may remain on disk; incomplete playback files are removed.
+7. **Retry packaging** — if all four analysis files are complete, they stay downloadable and `POST /api/jobs/<job_id>/repackage` queues the job again. The worker then only packages it; inference does not run.
 
 ## Authentication boundary
 
 - Unauthenticated clients receive **401** on upload/job/summary/artifact routes.
 - `/health` remains public and minimal.
-- CSRF: double-submit cookie + `X-CSRF-Token` + `ROADVISION_TRUSTED_ORIGINS`.
+- CSRF: `X-CSRF-Token` + `ROADVISION_TRUSTED_ORIGINS`. The token is derived from the session, so all tabs share it; before login it is a double-submit cookie.
 - OpenAPI `/docs` is disabled unless `ROADVISION_ENABLE_DOCS=true`.
 
 ## What this architecture is not

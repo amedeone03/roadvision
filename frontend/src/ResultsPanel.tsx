@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { artifactUrl, getJobSummary } from './api'
+import { formatTimestamp } from './format'
 import type { ArtifactName, JobStatusResponse, JobSummaryResponse } from './types'
 import { ApiError } from './types'
 
@@ -9,17 +10,6 @@ const ARTIFACTS: { name: ArtifactName; label: string }[] = [
   { name: 'events.csv', label: 'Events CSV' },
   { name: 'metadata.json', label: 'Metadata JSON' },
 ]
-
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return '—'
-  }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-  return date.toLocaleString()
-}
 
 function formatDuration(seconds: number | null): string {
   if (seconds === null || Number.isNaN(seconds)) {
@@ -84,9 +74,11 @@ export default function ResultsPanel({ job }: ResultsPanelProps) {
   }, [job.job_id])
 
   const playbackReady =
-    job.playback_available === true ||
-    summary?.playback_available === true ||
-    job.artifacts.includes('playback.mp4')
+    job.status === 'completed' &&
+    !job.can_repackage &&
+    (job.playback_available === true ||
+      summary?.playback_available === true ||
+      job.artifacts.includes('playback.mp4'))
   const videoSrc = playbackReady
     ? artifactUrl(job.job_id, 'playback.mp4')
     : null
@@ -97,7 +89,9 @@ export default function ResultsPanel({ job }: ResultsPanelProps) {
         <div className="card-header">
           <div className="results-title-row">
             <h2 id="results-title">Annotated video</h2>
-            <span className="badge badge-completed">Completed</span>
+            <span className={`badge badge-${job.status}`}>
+              {job.status === 'completed' ? 'Completed' : 'Packaging failed'}
+            </span>
           </div>
           <p>
             H.264 browser playback for this job. Approach-evidence overlays are
@@ -116,7 +110,7 @@ export default function ResultsPanel({ job }: ResultsPanelProps) {
             data-testid="annotated-video"
             onError={() =>
               setVideoError(
-                'Browser-compatible playback could not be loaded. Try downloading annotated.mp4, or regenerate playback with python -m backend.package_playback <job_id>.',
+                'Browser-compatible playback could not be loaded. Try downloading annotated.mp4, or run python -m backend.package_playback --force <job_id> on the host.',
               )
             }
           >
@@ -124,10 +118,11 @@ export default function ResultsPanel({ job }: ResultsPanelProps) {
           </video>
         ) : (
           <p className="message error" role="status" data-testid="playback-missing">
-            Browser-compatible playback is not available for this job yet. Keep
-            the four analysis downloads below, then run{' '}
-            <code>python -m backend.package_playback {job.job_id}</code> to
-            generate playback.mp4 without re-running inference.
+            Browser-compatible playback is not available for this job yet. The
+            downloads below still work.
+            {job.can_repackage
+              ? ' Use “Retry packaging” above to create it without running the analysis again.'
+              : null}
           </p>
         )}
         {videoError ? (

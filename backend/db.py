@@ -153,6 +153,53 @@ def get_job(connection: sqlite3.Connection, job_id: str) -> dict | None:
     return row_to_job(row)
 
 
+def list_jobs(connection: sqlite3.Connection, *, limit: int) -> list[dict]:
+    rows = connection.execute(
+        "SELECT * FROM jobs ORDER BY created_at DESC, rowid DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    return [row_to_job(row) for row in rows]
+
+
+def count_jobs(connection: sqlite3.Connection) -> int:
+    return int(connection.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
+
+
+def has_recorded_analysis(job: dict) -> bool:
+    """True when the row lists all analysis artifacts.
+
+    A new job lists none, so a queued or running job with a full list only needs
+    packaging. The worker relies on this to skip inference.
+    """
+
+    return set(REQUIRED_ARTIFACTS) <= set(job.get("artifacts") or [])
+
+
+def requeue_for_packaging(
+    connection: sqlite3.Connection, job_id: str, *, max_active_jobs: int
+) -> dict | None:
+    """Queue a finished job for packaging only. Returns None if it is not finished."""
+
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        if count_active_jobs(connection) >= max_active_jobs:
+            raise RuntimeError("active job limit reached")
+        cursor = connection.execute(
+            """
+            UPDATE jobs
+            SET status = 'queued', started_at = NULL, finished_at = NULL,
+                error = NULL, artifacts = ?
+            WHERE job_id = ? AND status IN ('failed', 'completed')
+            """,
+            (json.dumps(list(REQUIRED_ARTIFACTS)), job_id),
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    return get_job(connection, job_id) if cursor.rowcount == 1 else None
+
+
 def claim_next_job(connection: sqlite3.Connection, *, started_at: str | None = None) -> dict | None:
     """Atomically move one queued job to running. Safe across concurrent workers."""
 

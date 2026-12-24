@@ -2,6 +2,7 @@ import { ApiError } from './types'
 import type {
   ArtifactName,
   JobCreateResponse,
+  JobListResponse,
   JobStatusResponse,
   JobSummaryResponse,
   SessionResponse,
@@ -91,7 +92,13 @@ function withCredentials(init?: RequestInit): RequestInit {
   }
 }
 
-async function requestJson<T>(input: string, init?: RequestInit): Promise<T> {
+const CSRF_ERROR = 'csrf validation failed'
+
+async function requestJson<T>(
+  input: string,
+  init?: RequestInit,
+  canRefreshCsrf = true,
+): Promise<T> {
   let response: Response
   try {
     response = await fetch(input, withCredentials(init))
@@ -100,7 +107,14 @@ async function requestJson<T>(input: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response))
+    const message = await readErrorMessage(response)
+    // Signing in or out in another tab replaces the token. The API rejected this
+    // request before acting on it, so it is safe to send it again.
+    if (response.status === 403 && message === CSRF_ERROR && canRefreshCsrf) {
+      await fetchCsrf()
+      return requestJson<T>(input, init, false)
+    }
+    throw new ApiError(response.status, message)
   }
 
   return (await response.json()) as T
@@ -142,7 +156,6 @@ export async function logout(): Promise<void> {
     method: 'POST',
   })
   csrfToken = null
-  await fetchCsrf()
 }
 
 export async function uploadVideo(file: File): Promise<VideoUploadResponse> {
@@ -170,6 +183,19 @@ export async function createJob(videoId: string): Promise<JobCreateResponse> {
 
 export async function getJob(jobId: string): Promise<JobStatusResponse> {
   return requestJson<JobStatusResponse>(`/api/jobs/${jobId}`)
+}
+
+export async function listJobs(): Promise<JobListResponse> {
+  return requestJson<JobListResponse>('/api/jobs')
+}
+
+export async function repackageJob(jobId: string): Promise<JobStatusResponse> {
+  if (!csrfToken) {
+    await fetchCsrf()
+  }
+  return requestJson<JobStatusResponse>(`/api/jobs/${jobId}/repackage`, {
+    method: 'POST',
+  })
 }
 
 export async function getJobSummary(jobId: string): Promise<JobSummaryResponse> {

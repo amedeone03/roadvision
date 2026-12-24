@@ -180,7 +180,21 @@ def apply_cleanup_plan(
     deleted_job_dirs = 0
     deleted_uploads = 0
 
+    # A finished job may have been queued again for packaging since planning.
+    with connect(db_path) as connection:
+        init_db(connection)
+        active = {
+            value
+            for row in connection.execute(
+                "SELECT job_id, video_id FROM jobs WHERE status IN ('queued', 'running')"
+            )
+            for value in row
+        }
+
     for path in plan.job_dirs:
+        if path.name in active:
+            logger.warning("cleanup skipped active job_dir=%s", path.as_posix())
+            continue
         try:
             shutil.rmtree(path)
             deleted_job_dirs += 1
@@ -189,6 +203,9 @@ def apply_cleanup_plan(
             logger.error("cleanup failed job_dir=%s error=%s", path.as_posix(), exc)
 
     for path in plan.upload_dirs:
+        if path.name in active:
+            logger.warning("cleanup skipped active upload_dir=%s", path.as_posix())
+            continue
         try:
             shutil.rmtree(path)
             deleted_uploads += 1

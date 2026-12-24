@@ -1,4 +1,4 @@
-"""Serve completed-job artifacts and build analysis summaries."""
+"""Serve artifacts of finished analyses and build analysis summaries."""
 
 from __future__ import annotations
 
@@ -9,7 +9,13 @@ from fastapi import HTTPException
 from fastapi.responses import FileResponse
 
 from backend.db import PLAYBACK_ARTIFACT, SERVED_ARTIFACTS
-from backend.jobs import fetch_job, is_uuid, job_output_dir
+from backend.jobs import (
+    fetch_job,
+    is_uuid,
+    job_output_dir,
+    playback_available,
+    results_available,
+)
 
 ARTIFACT_MEDIA_TYPES = {
     "annotated.mp4": "video/mp4",
@@ -20,9 +26,9 @@ ARTIFACT_MEDIA_TYPES = {
 }
 
 
-def require_completed_job(job_id: str) -> dict:
+def require_job_results(job_id: str) -> dict:
     job = fetch_job(job_id)
-    if job["status"] != "completed":
+    if not results_available(job):
         raise HTTPException(status_code=409, detail="job is not completed")
     return job
 
@@ -46,7 +52,9 @@ def resolve_artifact_path(job: dict, artifact_name: str) -> Path:
 
 
 def artifact_response(job_id: str, artifact_name: str, *, download: bool = False) -> FileResponse:
-    job = require_completed_job(job_id)
+    job = require_job_results(job_id)
+    if artifact_name == PLAYBACK_ARTIFACT and job["status"] != "completed":
+        raise HTTPException(status_code=409, detail="job is not completed")
     path = resolve_artifact_path(job, artifact_name)
     media_type = ARTIFACT_MEDIA_TYPES[artifact_name]
     if download:
@@ -62,15 +70,6 @@ def artifact_response(job_id: str, artifact_name: str, *, download: bool = False
         filename=artifact_name,
         content_disposition_type="inline",
     )
-
-
-def playback_available(job: dict) -> bool:
-    """True only when a nonempty playback.mp4 exists for a completed job."""
-
-    if job.get("status") != "completed":
-        return False
-    path = job_output_dir(job["job_id"]) / PLAYBACK_ARTIFACT
-    return path.is_file() and path.stat().st_size > 0
 
 
 def _as_int(value) -> int | None:
@@ -150,7 +149,7 @@ def summarize_metadata(document: dict) -> dict:
 
 
 def build_job_summary(job_id: str) -> dict:
-    job = require_completed_job(job_id)
+    job = require_job_results(job_id)
     metadata_path = resolve_artifact_path(job, "metadata.json")
     try:
         document = json.loads(metadata_path.read_text(encoding="utf-8"))

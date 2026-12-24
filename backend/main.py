@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -20,12 +20,20 @@ from backend.auth import (
     validate_auth_configuration,
 )
 from backend.csrf import (
-    clear_csrf_cookie,
+    current_csrf_token,
     issue_csrf_token,
     require_csrf,
+    session_csrf_token,
     set_csrf_cookie,
 )
-from backend.jobs import create_job, ensure_database, fetch_job, public_job_view
+from backend.jobs import (
+    create_job,
+    ensure_database,
+    fetch_job,
+    fetch_recent_jobs,
+    public_job_view,
+    repackage_job,
+)
 from backend.limits import (
     clear_login_failures,
     enforce_login_rate_limit,
@@ -33,7 +41,7 @@ from backend.limits import (
 )
 from backend.logging_config import configure_logging, get_logger
 from backend.security_headers import SecurityHeadersMiddleware
-from backend.uploads import save_uploaded_video
+from backend.uploads import receive_upload
 
 logger = get_logger("roadvision.api")
 
@@ -93,6 +101,15 @@ class JobStatusResponse(BaseModel):
     error: str | None = None
     artifacts: list[str] = Field(default_factory=list)
     playback_available: bool = False
+    filename: str | None = None
+    # True when the analysis files can be downloaded, even if packaging failed.
+    results_available: bool = False
+    can_repackage: bool = False
+
+
+class JobListResponse(BaseModel):
+    jobs: list[JobStatusResponse]
+    total: int
 
 
 class JobSummaryResponse(BaseModel):
@@ -138,15 +155,15 @@ def health():
 
 
 @app.get("/api/auth/csrf", response_model=SessionResponse)
-def get_csrf_token(response: Response):
-    token = issue_csrf_token()
+def get_csrf_token(request: Request, response: Response):
+    token = current_csrf_token(request)
     set_csrf_cookie(response, token)
     return SessionResponse(authenticated=False, username=None, csrf_token=token)
 
 
 @app.get("/api/auth/session", response_model=SessionResponse)
 def get_session(request: Request, response: Response):
-    token = issue_csrf_token()
+    token = current_csrf_token(request)
     set_csrf_cookie(response, token)
     session_id = read_session_id(request)
     if session_id is None:
@@ -172,7 +189,7 @@ def login(body: LoginRequest, request: Request, response: Response):
     clear_login_failures(request)
     session_id = create_session()
     set_session_cookie(response, session_id)
-    token = issue_csrf_token()
+    token = session_csrf_token(session_id)
     set_csrf_cookie(response, token)
     logger.info("login succeeded")
     return SessionResponse(
@@ -192,14 +209,29 @@ def logout(request: Request, response: Response):
     return MessageResponse(detail="logged out")
 
 
-@app.post("/api/videos", response_model=VideoUploadResponse, status_code=201)
-async def upload_video(
-    request: Request,
-    _session: RequireSession,
-    file: UploadFile = File(...),
-):
+_UPLOAD_REQUEST_BODY = {
+    "required": True,
+    "content": {
+        "multipart/form-data": {
+            "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {"file": {"type": "string", "format": "binary"}},
+            }
+        }
+    },
+}
+
+
+@app.post(
+    "/api/videos",
+    response_model=VideoUploadResponse,
+    status_code=201,
+    openapi_extra={"requestBody": _UPLOAD_REQUEST_BODY},
+)
+async def upload_video(request: Request, _session: RequireSession):
     require_csrf(request)
-    return await save_uploaded_video(file)
+    return await receive_upload(request)
 
 
 @app.post("/api/jobs", response_model=JobCreateResponse, status_code=202)
@@ -217,6 +249,18 @@ def create_processing_job(
         "status": view["status"],
         "created_at": view["created_at"],
     }
+
+
+@app.get("/api/jobs", response_model=JobListResponse)
+def list_processing_jobs(_session: RequireSession, limit: int = Query(50, ge=1, le=100)):
+    jobs, total = fetch_recent_jobs(limit)
+    return {"jobs": [public_job_view(job) for job in jobs], "total": total}
+
+
+@app.post("/api/jobs/{job_id}/repackage", response_model=JobStatusResponse, status_code=202)
+def repackage_processing_job(job_id: str, request: Request, _session: RequireSession):
+    require_csrf(request)
+    return public_job_view(repackage_job(job_id))
 
 
 @app.get("/api/jobs/{job_id}", response_model=JobStatusResponse)
