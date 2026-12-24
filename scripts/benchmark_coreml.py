@@ -470,7 +470,7 @@ def render_report(summary: dict) -> str:
         "",
         _option_lines(provider["requested"]),
         f"- Timed session providers: {', '.join(provider.get('timed_session_providers') or [])}.",
-        f"- CPUExecutionProvider stays registered as the fallback.",
+        "- CPUExecutionProvider stays registered as the fallback.",
         f"- Static input shape: {primary.get('input_shape')}.",
         "",
         "## Node execution",

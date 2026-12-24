@@ -373,11 +373,9 @@ def process_claimed_job(connection, job: dict) -> dict:
         logger.error("processing failed job_id=%s reason=%s", job_id, sanitize_error(str(exc)))
         return mark_failed(connection, job_id, error=sanitize_error(str(exc)))
 
-    _record_timings(
-        output_dir,
-        claimed_at=claimed_at,
-        analysis_seconds=time.perf_counter() - started,
-    )
+    seconds = time.perf_counter() - started
+    logger.info("stage finished job_id=%s stage=analysis seconds=%.3f", job_id, seconds)
+    _record_timings(output_dir, claimed_at=claimed_at, analysis_seconds=seconds)
     return _package_job(connection, job_id, output_dir)
 
 
@@ -418,7 +416,9 @@ def _package_job(connection, job_id: str, output_dir: Path) -> dict:
             artifacts=analysis_artifacts,
         )
 
-    _record_timings(output_dir, packaging_seconds=time.perf_counter() - started)
+    seconds = time.perf_counter() - started
+    logger.info("stage finished job_id=%s stage=packaging seconds=%.3f", job_id, seconds)
+    _record_timings(output_dir, packaging_seconds=seconds)
     completed = mark_completed(connection, job_id, artifacts=list(COMPLETED_ARTIFACTS))
     logger.info("processing completed job_id=%s artifacts=%s", job_id, ",".join(COMPLETED_ARTIFACTS))
     return completed

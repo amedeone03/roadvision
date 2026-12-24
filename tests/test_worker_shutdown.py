@@ -291,7 +291,8 @@ def test_packaging_failure_is_added_to_the_log(worker_env, monkeypatch):
     assert log.count("banner") == 200
 
 
-def test_completed_job_records_stage_timings(worker_env, monkeypatch):
+def test_completed_job_records_stage_timings(worker_env, monkeypatch, caplog):
+    caplog.set_level("INFO", logger="roadvision.worker")
     def analyze(_source, output_dir):
         output_dir.mkdir(parents=True)
         for name in REQUIRED_ARTIFACTS:
@@ -308,6 +309,9 @@ def test_completed_job_records_stage_timings(worker_env, monkeypatch):
     assert before - 1 <= timings["claimed_at"] <= time.time() + 1
     assert timings["analysis_seconds"] >= 0
     assert timings["packaging_seconds"] >= 0
+    for stage in ("analysis", "packaging"):
+        seconds = timings[f"{stage}_seconds"]
+        assert f"job_id={job_id} stage={stage} seconds={seconds:.3f}" in caplog.text
 
 
 def test_unwritable_timings_do_not_fail_the_job(worker_env, monkeypatch):

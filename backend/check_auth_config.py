@@ -10,7 +10,6 @@ Exit code 0 means the configured hash/secret look acceptable to RoadVision.
 from __future__ import annotations
 
 import os
-import sys
 
 from backend.auth import AuthConfigurationError, validate_auth_configuration
 from backend import settings

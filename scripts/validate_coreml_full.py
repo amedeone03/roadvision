@@ -8,7 +8,6 @@ do not import ONNX Runtime.
 import argparse
 import json
 import logging
-import platform
 import sys
 from collections import Counter
 from pathlib import Path
