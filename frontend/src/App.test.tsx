@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -24,6 +24,8 @@ vi.mock('./api', async () => {
     createJob: vi.fn(),
     getJob: vi.fn(),
     getJobSummary: vi.fn(),
+    listJobs: vi.fn(),
+    repackageJob: vi.fn(),
   }
 })
 
@@ -35,6 +37,8 @@ const mockedApi = api as unknown as {
   createJob: ReturnType<typeof vi.fn>
   getJob: ReturnType<typeof vi.fn>
   getJobSummary: ReturnType<typeof vi.fn>
+  listJobs: ReturnType<typeof vi.fn>
+  repackageJob: ReturnType<typeof vi.fn>
   artifactUrl: typeof api.artifactUrl
 }
 
@@ -100,6 +104,10 @@ describe('RoadVision frontend', () => {
     mockedApi.getJob.mockReset()
     mockedApi.getJobSummary.mockReset()
     mockedApi.getJobSummary.mockResolvedValue(summaryFixture)
+    mockedApi.listJobs.mockReset()
+    mockedApi.listJobs.mockResolvedValue({ jobs: [], total: 0 })
+    mockedApi.repackageJob.mockReset()
+    window.history.replaceState(null, '', '/')
   })
 
   afterEach(() => {
@@ -279,6 +287,163 @@ describe('RoadVision frontend', () => {
     expect(
       await screen.findByRole('heading', { name: /administrator sign-in/i }),
     ).toBeInTheDocument()
+  })
+
+  it('stays signed in when sign-out fails', async () => {
+    const user = userEvent.setup()
+    await renderAuthenticatedApp()
+    mockedApi.logout.mockRejectedValue(new ApiError(0, 'Network error.'))
+    await user.click(screen.getByRole('button', { name: /sign out/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/still signed in/i)
+    expect(screen.getByTestId('signed-in-user')).toBeInTheDocument()
+  })
+})
+
+describe('Job recovery', () => {
+  const JOB_ID = '22222222-2222-2222-2222-222222222222'
+  const OTHER_ID = '33333333-3333-3333-3333-333333333333'
+
+  function makeJob(overrides: Partial<JobStatusResponse> = {}): JobStatusResponse {
+    return {
+      job_id: JOB_ID,
+      video_id: '11111111-1111-1111-1111-111111111111',
+      status: 'completed',
+      created_at: '2026-01-01T00:00:00+00:00',
+      started_at: '2026-01-01T00:00:01+00:00',
+      finished_at: '2026-01-01T00:00:05+00:00',
+      error: null,
+      artifacts: ['annotated.mp4', 'observations.csv', 'events.csv', 'metadata.json'],
+      playback_available: true,
+      results_available: true,
+      can_repackage: false,
+      filename: 'commute.mp4',
+      ...overrides,
+    }
+  }
+
+  const failedPackaging = makeJob({
+    status: 'failed',
+    error: 'browser packaging failed: ffmpeg failed',
+    playback_available: false,
+    can_repackage: true,
+  })
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    mockedApi.getJobSummary.mockResolvedValue(summaryFixture)
+    mockedApi.listJobs.mockResolvedValue({ jobs: [], total: 0 })
+    window.history.replaceState(null, '', '/')
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('restores the open job after a refresh', async () => {
+    mockedApi.listJobs.mockResolvedValue({ jobs: [makeJob()], total: 1 })
+    mockedApi.getJob.mockResolvedValue(makeJob())
+    await renderAuthenticatedApp()
+    fireEvent.click(await screen.findByRole('button', { name: /open commute\.mp4/i }))
+    expect(await screen.findByTestId('annotated-video')).toBeInTheDocument()
+    expect(window.location.hash).toBe(`#job=${JOB_ID}`)
+
+    cleanup() // A refresh drops everything except the address.
+    await renderAuthenticatedApp()
+    expect(await screen.findByTestId('annotated-video')).toBeInTheDocument()
+    expect(screen.getByTestId('job-id')).toHaveTextContent(JOB_ID)
+  })
+
+  it('lists past jobs and falls back to the ID without a filename', async () => {
+    mockedApi.listJobs.mockResolvedValue({
+      jobs: [failedPackaging, makeJob({ job_id: OTHER_ID, filename: null })],
+      total: 80,
+    })
+    await renderAuthenticatedApp()
+    expect(await screen.findByText('commute.mp4')).toBeInTheDocument()
+    expect(screen.getByText('Job 33333333')).toBeInTheDocument()
+    expect(screen.getByText(/newest 2 of 80/i)).toBeInTheDocument()
+  })
+
+  it('explains when the job in the address no longer exists', async () => {
+    window.history.replaceState(null, '', `/#job=${JOB_ID}`)
+    mockedApi.getJob.mockRejectedValue(new ApiError(404, 'unknown job_id'))
+    await renderAuthenticatedApp()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not found/i)
+    expect(window.location.hash).toBe('')
+  })
+
+  it('ignores an address that is not a job ID', async () => {
+    window.history.replaceState(null, '', '/#job=../auth/csrf')
+    await renderAuthenticatedApp()
+    expect(mockedApi.getJob).not.toHaveBeenCalled()
+  })
+
+  it('keeps the job running and the form locked after a failed poll', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    window.history.replaceState(null, '', `/#job=${JOB_ID}`)
+    mockedApi.getJob
+      .mockResolvedValueOnce(makeJob({ status: 'running', playback_available: false }))
+      .mockRejectedValueOnce(new ApiError(0, 'Network error.'))
+      .mockResolvedValue(makeJob())
+    await renderAuthenticatedApp()
+    expect(await screen.findByText('Running')).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(screen.getByText(/reconnecting/i)).toBeInTheDocument()
+    expect(screen.getByText('Running')).toBeInTheDocument()
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/choose mp4 video/i)).toBeDisabled()
+
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(screen.queryByText(/reconnecting/i)).not.toBeInTheDocument()
+    expect(await screen.findByTestId('annotated-video')).toBeInTheDocument()
+  })
+
+  it('returns to sign-in when the session expires, then reopens the job', async () => {
+    window.history.replaceState(null, '', `/#job=${JOB_ID}`)
+    mockedApi.getJob
+      .mockRejectedValueOnce(new ApiError(401, 'authentication required'))
+      .mockResolvedValue(makeJob())
+    mockedApi.login.mockResolvedValue(authenticatedSession)
+    mockedApi.getSession.mockResolvedValue(authenticatedSession)
+    render(<App />)
+    expect(await screen.findByText(/session expired/i)).toBeInTheDocument()
+
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText(/username/i), 'admin')
+    await user.type(screen.getByLabelText(/password/i), 'secret')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+    expect(await screen.findByTestId('annotated-video')).toBeInTheDocument()
+  })
+
+  it('offers downloads and retries only packaging after it failed', async () => {
+    window.history.replaceState(null, '', `/#job=${JOB_ID}`)
+    mockedApi.getJob.mockResolvedValue(failedPackaging)
+    await renderAuthenticatedApp()
+    const retry = await screen.findByRole('button', { name: /retry packaging/i })
+    expect(screen.getAllByRole('link', { name: /download/i })).toHaveLength(4)
+    expect(screen.queryByTestId('annotated-video')).not.toBeInTheDocument()
+
+    mockedApi.repackageJob.mockResolvedValue(
+      makeJob({ status: 'queued', playback_available: false, results_available: false }),
+    )
+    mockedApi.getJob.mockResolvedValue(makeJob())
+    fireEvent.click(retry)
+    expect(await screen.findByTestId('annotated-video')).toBeInTheDocument()
+    expect(mockedApi.repackageJob).toHaveBeenCalledExactlyOnceWith(JOB_ID)
+    expect(mockedApi.createJob).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /retry packaging/i })).not.toBeInTheDocument()
+  })
+
+  it('shows why a packaging retry was refused', async () => {
+    window.history.replaceState(null, '', `/#job=${JOB_ID}`)
+    mockedApi.getJob.mockResolvedValue(failedPackaging)
+    mockedApi.repackageJob.mockRejectedValue(new ApiError(503, 'too many active jobs'))
+    await renderAuthenticatedApp()
+    fireEvent.click(await screen.findByRole('button', { name: /retry packaging/i }))
+    expect(await screen.findByText('too many active jobs')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /retry packaging/i })).toBeEnabled()
   })
 })
 

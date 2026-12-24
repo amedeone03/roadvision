@@ -224,6 +224,7 @@ button:disabled {
 
 .badge-uploading,
 .badge-creating_job,
+.badge-loading,
 .badge-queued,
 .badge-running {
   background: var(--warning-soft);
@@ -291,6 +292,11 @@ button:disabled {
   color: var(--danger);
 }
 
+.message.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
 .message.success {
   background: var(--success-soft);
   color: var(--success);
@@ -310,6 +316,59 @@ button:disabled {
   margin-top: 1.25rem;
   display: grid;
   gap: 1rem;
+}
+
+.retry-button {
+  margin-top: 1rem;
+}
+
+.history {
+  margin-top: 1.25rem;
+}
+
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.history-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.7rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #f8fafc;
+}
+
+.history-list li[aria-current] {
+  border-color: var(--blue);
+}
+
+.history-list li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.history-list p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.history-list button {
+  color: var(--ink);
 }
 
 .results-title-row {

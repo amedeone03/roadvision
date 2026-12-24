@@ -24,6 +24,14 @@ export type JobStatusResponse = {
   error: string | null
   artifacts: string[]
   playback_available?: boolean
+  filename?: string | null
+  results_available?: boolean
+  can_repackage?: boolean
+}
+
+export type JobListResponse = {
+  jobs: JobStatusResponse[]
+  total: number
 }
 
 export type JobSummaryResponse = {
@@ -56,14 +64,10 @@ export type SessionResponse = {
   csrf_token: string
 }
 
-export type UiPhase =
-  | 'idle'
-  | 'uploading'
-  | 'creating_job'
-  | 'queued'
-  | 'running'
-  | 'completed'
-  | 'failed'
+/** Progress of a new upload, before the API has a job for it. */
+export type SubmitPhase = 'idle' | 'uploading' | 'creating_job' | 'failed'
+
+export type UiPhase = SubmitPhase | 'loading' | JobStatus
 
 export type AuthPhase = 'checking' | 'anonymous' | 'authenticated'
 
