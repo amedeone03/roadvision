@@ -1,5 +1,7 @@
 # Multi-Object Tracking: Design and Experimental Evaluation
 
+> **Correction, December 2026:** these experiments passed only detections of 0.25 confidence or higher to ByteTrack, and its high-confidence threshold is also 0.25. The low-confidence stage described in section 2 therefore received no boxes. The measurements below are unchanged.
+
 ## 1. Objective
 
 RoadVision aims to develop a camera-based automotive perception pipeline capable of detecting and tracking surrounding road users, identifying the ego lane, estimating relative motion, and assessing potential collision risks.

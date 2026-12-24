@@ -65,3 +65,7 @@ What shipped:
 - Do not expose a control that runs the held-out evaluation recordings.
 
 Azure measurement notes: [AZURE_PERFORMANCE.md](AZURE_PERFORMANCE.md). Portfolio summary: [PORTFOLIO.md](PORTFOLIO.md).
+
+## v2.1 — Measured and trustworthy
+
+In progress. It fixes failure paths, makes measurements repeatable, and prepares the first evaluation against independent labels. Merged so far: worker shutdown, job recovery, the repeated speed benchmark, container tests, the model checksum and the worker health check. The [roadmap](V2.1_ROADMAP.md) has the status of each milestone.
