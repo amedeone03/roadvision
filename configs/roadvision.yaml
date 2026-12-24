@@ -48,6 +48,8 @@ output:
   observations_csv: observations.csv
   events_csv: events.csv
   metadata_json: metadata.json
+  # mp4v uses OpenCV alone. h264 needs FFmpeg and plays in browsers.
+  video_codec: mp4v
 
 lane_detector:
   blur_kernel: [5, 5]

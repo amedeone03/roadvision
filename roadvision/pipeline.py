@@ -32,6 +32,7 @@ from roadvision.config import (
     validate_config,
     validate_runtime_paths,
 )
+from roadvision.h264 import H264Writer
 from roadvision.profiling import FrameProfiler
 from roadvision.tracks import TrackMotionProcessor
 from src.association.vehicle_lane import (
@@ -270,17 +271,12 @@ def run_video(
 
         fps, width, height, container_frames = _video_properties(cap)
         output_dir.mkdir(parents=True, exist_ok=True)
-        writer = cv2.VideoWriter(
-            str(annotated_path),
-            cv2.VideoWriter_fourcc(*"mp4v"),
-            fps,
-            (width, height),
-        )
+        writer = _open_writer(config, annotated_path, fps, (width, height))
 
         if not writer.isOpened():
             raise PipelineError(
                 f"Cannot create video: {annotated_path}. "
-                "The mp4v writer did not open."
+                f"The {config.output.video_codec} writer did not open."
             )
 
         detector = YoloByteTrack(config)
@@ -466,6 +462,12 @@ def run_video(
 
         episodes = processor.finish()
         _write_events(events_path, episodes)
+
+        if isinstance(writer, H264Writer):
+            # FFmpeg still holds the last frames. The run is not
+            # complete, and its time is not final, until it exits.
+            writer.finish()
+
         elapsed = time.perf_counter() - started
         timings_path = None
         summary_path = None
@@ -533,6 +535,23 @@ def run_video(
         close = getattr(detector, "close", None)
         if close is not None:
             close()
+
+
+def _open_writer(
+    config: RoadVisionConfig,
+    path: Path,
+    fps: float,
+    size: tuple[int, int],
+):
+    if config.output.video_codec == "h264":
+        return H264Writer(path, fps, size)
+
+    return cv2.VideoWriter(
+        str(path),
+        cv2.VideoWriter_fourcc(*"mp4v"),
+        fps,
+        size,
+    )
 
 
 def _video_properties(cap) -> tuple[float, int, int, int | None]:

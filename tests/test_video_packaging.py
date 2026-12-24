@@ -25,10 +25,14 @@ def packaging_env(tmp_path, monkeypatch):
     return output
 
 
-def _probe_ok_result():
+def _probe_result(command):
+    """These tests start from an mp4v annotated.mp4; anything else is H.264."""
+
+    codec = "mpeg4" if command[-1].endswith("annotated.mp4") else "h264"
+
     class Result:
         returncode = 0
-        stdout = json.dumps({"streams": [{"codec_name": "h264", "pix_fmt": "yuv420p"}]})
+        stdout = json.dumps({"streams": [{"codec_name": codec, "pix_fmt": "yuv420p"}]})
         stderr = ""
 
     return Result()
@@ -67,7 +71,7 @@ def test_successful_conversion_preserves_annotated(packaging_env, monkeypatch):
                 stdout = ""
                 stderr = ""
             return Result()
-        return _probe_ok_result()
+        return _probe_result(command)
 
     monkeypatch.setattr(packaging.shutil, "which", lambda _: "/usr/bin/tool")
     monkeypatch.setattr(packaging.subprocess, "run", fake_run)
@@ -91,7 +95,7 @@ def test_failed_conversion_cleans_up_temporary_files(packaging_env, monkeypatch)
                 stdout = ""
                 stderr = "encoder exploded"
             return Result()
-        return _probe_ok_result()
+        return _probe_result(command)
 
     monkeypatch.setattr(packaging.subprocess, "run", fake_run)
 
@@ -144,9 +148,42 @@ def test_skips_duplicate_conversion_when_playback_is_valid(packaging_env, monkey
 
     def fake_run(command, capture_output, text, timeout, check):
         called["ffmpeg"] = True
-        return _probe_ok_result()
+        return _probe_result(command)
 
     monkeypatch.setattr(packaging.subprocess, "run", fake_run)
     result = packaging.package_for_browser(packaging_env)
     assert result == playback
     assert called["ffmpeg"] is False
+
+
+def _reject_encoding(command, capture_output, text, timeout, check):
+    assert command[0] == "ffprobe", "the video must not be encoded again"
+
+    class Result:
+        returncode = 0
+        stdout = json.dumps({"streams": [{"codec_name": "h264", "pix_fmt": "yuv420p"}]})
+        stderr = ""
+
+    return Result()
+
+
+@pytest.mark.parametrize("links_work", [True, False])
+def test_h264_annotated_video_is_not_encoded_again(packaging_env, monkeypatch, links_work):
+    monkeypatch.setattr(packaging.shutil, "which", lambda _: "/usr/bin/tool")
+    monkeypatch.setattr(packaging.subprocess, "run", _reject_encoding)
+    if not links_work:
+        def no_links(source, destination):
+            raise OSError("links are not supported")
+
+        monkeypatch.setattr(packaging.os, "link", no_links)
+    annotated = packaging_env / "annotated.mp4"
+    original = annotated.read_bytes()
+
+    playback = packaging.package_for_browser(packaging_env)
+    assert playback.read_bytes() == original
+    assert playback.samefile(annotated) is links_work
+
+    # A forced rebuild must not lose either file.
+    packaging.package_for_browser(packaging_env, force=True)
+    assert playback.read_bytes() == annotated.read_bytes() == original
+    assert not (packaging_env / "playback.packaging.mp4").exists()
