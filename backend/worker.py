@@ -15,6 +15,10 @@ the four analysis artifacts, the worker must produce playback.mp4 (H.264) before
 marking the job completed. Packaging failures preserve the original artifacts,
 delete incomplete playback files, and mark the job failed.
 
+On SIGTERM or SIGINT the worker stops its active subprocess, marks the job
+failed, and only then releases the lock. Subprocess output is kept in worker.log
+in the job folder; the API does not serve that file.
+
 There is no automatic retry of expensive inference; failed jobs stay failed.
 """
 
@@ -29,7 +33,7 @@ import sys
 import time
 from pathlib import Path
 
-from backend import settings
+from backend import settings, video_packaging
 from backend.db import (
     COMPLETED_ARTIFACTS,
     REQUIRED_ARTIFACTS,
@@ -46,8 +50,19 @@ from backend.video_packaging import PackagingError, package_for_browser
 
 logger = get_logger("roadvision.worker")
 
+WORKER_LOG = "worker.log"
+SHUTDOWN_ERROR = "worker stopped before completion"
+STOP_CHECK_SECONDS = 0.2
+# Short, because runuser in the container kills the worker 2 seconds after SIGTERM.
+SHUTDOWN_GRACE_SECONDS = 1.0
+
 _lock_held = False
 _lock_fd: int | None = None
+_stop_requested = False
+
+
+class WorkerShutdown(Exception):
+    """Raised after the active subprocess was stopped because the worker is stopping."""
 
 
 def _pid_is_alive(pid: int) -> bool:
@@ -139,7 +154,9 @@ def release_worker_lock(lock_path: Path | None = None) -> None:
 def sanitize_error(message: str, *, limit: int = 500) -> str:
     text = " ".join(str(message).split())
     if len(text) > limit:
-        return text[: limit - 3] + "..."
+        # The actual reason is usually at the end of long subprocess output.
+        head = limit // 5
+        return f"{text[:head]} ... {text[-(limit - head - 5):]}"
     return text or "processing failed"
 
 
@@ -197,36 +214,95 @@ def terminate_process_tree(process: subprocess.Popen, *, grace_seconds: float = 
         logger.warning("subprocess pid %s did not exit after SIGKILL", process.pid)
 
 
-def run_roadvision(input_path: Path, output_dir: Path) -> None:
-    """Run the RoadVision CLI. Raises RuntimeError on failure or timeout."""
+def _communicate(process: subprocess.Popen, command: list[str], timeout: float) -> tuple:
+    """Wait for a subprocess; stop it on timeout or when the worker is stopping.
 
+    The signal handler only sets a flag. Checking it here, instead of raising
+    from the handler, leaves no moment where a started child could be missed.
+    """
+
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = max(0.0, deadline - time.monotonic())
+        try:
+            return process.communicate(timeout=min(STOP_CHECK_SECONDS, remaining))
+        except subprocess.TimeoutExpired:
+            if not _stop_requested and time.monotonic() < deadline:
+                continue
+        grace = SHUTDOWN_GRACE_SECONDS if _stop_requested else 5.0
+        terminate_process_tree(process, grace_seconds=grace)
+        try:
+            process.communicate(timeout=1)
+        except (subprocess.TimeoutExpired, ValueError):
+            pass
+        if _stop_requested:
+            raise WorkerShutdown(SHUTDOWN_ERROR)
+        raise subprocess.TimeoutExpired(command, timeout)
+
+
+def run_stoppable(command, *, capture_output, text, timeout, check):
+    """Like subprocess.run, but a worker shutdown also stops the command."""
+
+    if _stop_requested:
+        raise WorkerShutdown(SHUTDOWN_ERROR)
+    pipe = subprocess.PIPE if capture_output else None
+    process = subprocess.Popen(
+        command, stdout=pipe, stderr=pipe, text=text, start_new_session=True
+    )
+    stdout, stderr = _communicate(process, command, timeout)
+    completed = subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+    if check:
+        completed.check_returncode()
+    return completed
+
+
+def _append_log(output_dir: Path, message: str) -> None:
+    try:
+        with (output_dir / WORKER_LOG).open("a", encoding="utf-8") as log:
+            log.write(f"\n[worker] {message}\n")
+    except OSError as exc:
+        logger.warning("could not write %s: %s", WORKER_LOG, exc)
+
+
+def _log_tail(log_path: Path, *, limit: int = 4000) -> str:
+    with log_path.open("rb") as log:
+        log.seek(max(0, log_path.stat().st_size - limit))
+        return log.read().decode("utf-8", errors="replace").strip()
+
+
+def run_roadvision(input_path: Path, output_dir: Path) -> None:
+    """Run the RoadVision CLI, writing its output to worker.log.
+
+    Raises RuntimeError on failure or timeout, WorkerShutdown when stopped.
+    """
+
+    if _stop_requested:
+        raise WorkerShutdown(SHUTDOWN_ERROR)
     output_dir.mkdir(parents=True, exist_ok=True)
     command = build_roadvision_command(input_path, output_dir)
+    log_path = output_dir / WORKER_LOG
     try:
-        process = subprocess.Popen(
-            command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            start_new_session=True,
-        )
+        with log_path.open("wb") as log:
+            process = subprocess.Popen(
+                command,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                # Keep stdout and stderr in order, so the log ends with the error.
+                env={**os.environ, "PYTHONUNBUFFERED": "1"},
+                start_new_session=True,
+            )
     except OSError as exc:
         raise RuntimeError(f"could not start roadvision: {exc}") from exc
 
     try:
-        stdout, stderr = process.communicate(timeout=settings.WORKER_JOB_TIMEOUT_SECONDS)
+        _communicate(process, command, settings.WORKER_JOB_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as exc:
-        terminate_process_tree(process)
-        try:
-            process.communicate(timeout=5)
-        except (subprocess.TimeoutExpired, ValueError):
-            pass
         raise RuntimeError(
             f"processing timed out after {settings.WORKER_JOB_TIMEOUT_SECONDS} seconds"
         ) from exc
 
     if process.returncode != 0:
-        detail = (stderr or "").strip() or (stdout or "").strip() or f"exit code {process.returncode}"
+        detail = _log_tail(log_path) or "no output"
         raise RuntimeError(f"roadvision exited with code {process.returncode}: {detail}")
 
     present = list_present_artifacts(output_dir)
@@ -249,6 +325,9 @@ def process_claimed_job(connection, job: dict) -> dict:
 
     try:
         run_roadvision(input_path, output_dir)
+    except WorkerShutdown:
+        logger.warning("processing stopped job_id=%s reason=shutdown", job_id)
+        return mark_failed(connection, job_id, error=SHUTDOWN_ERROR)
     except Exception as exc:
         logger.error("processing failed job_id=%s reason=%s", job_id, sanitize_error(str(exc)))
         return mark_failed(connection, job_id, error=sanitize_error(str(exc)))
@@ -256,7 +335,13 @@ def process_claimed_job(connection, job: dict) -> dict:
     analysis_artifacts = list_present_artifacts(output_dir)
     try:
         package_for_browser(output_dir)
+    except WorkerShutdown:
+        logger.warning("packaging stopped job_id=%s reason=shutdown", job_id)
+        return mark_failed(
+            connection, job_id, error=SHUTDOWN_ERROR, artifacts=analysis_artifacts
+        )
     except PackagingError as exc:
+        _append_log(output_dir, f"browser packaging failed: {exc}")
         logger.error(
             "packaging failed job_id=%s reason=%s",
             job_id,
@@ -269,6 +354,7 @@ def process_claimed_job(connection, job: dict) -> dict:
             artifacts=analysis_artifacts,
         )
     except Exception as exc:
+        _append_log(output_dir, f"browser packaging failed: {exc}")
         logger.error(
             "packaging failed job_id=%s reason=%s",
             job_id,
@@ -307,27 +393,38 @@ def poll_once(connection) -> dict | None:
     return process_claimed_job(connection, job)
 
 
+def _request_stop(_signum, _frame) -> None:
+    global _stop_requested
+    _stop_requested = True
+
+
+def _idle(seconds: float) -> None:
+    deadline = time.monotonic() + seconds
+    while not _stop_requested and (remaining := deadline - time.monotonic()) > 0:
+        time.sleep(min(STOP_CHECK_SECONDS, remaining))
+
+
 def run_forever() -> None:
+    """Process jobs until SIGTERM or SIGINT."""
+
     configure_logging()
     acquire_worker_lock()
     atexit.register(release_worker_lock)
+    signal.signal(signal.SIGINT, _request_stop)
+    signal.signal(signal.SIGTERM, _request_stop)
+    video_packaging.command_runner = run_stoppable
 
-    def _handle_signal(signum, _frame):
-        logger.info("worker shutting down signal=%s", signum)
+    try:
+        with connect() as connection:
+            init_db(connection)
+            recover_after_crash(connection)
+            logger.info("RoadVision worker ready")
+            while not _stop_requested:
+                if poll_once(connection) is None:
+                    _idle(settings.WORKER_POLL_SECONDS)
+        logger.info("worker stopped")
+    finally:
         release_worker_lock()
-        raise SystemExit(0)
-
-    signal.signal(signal.SIGINT, _handle_signal)
-    signal.signal(signal.SIGTERM, _handle_signal)
-
-    with connect() as connection:
-        init_db(connection)
-        recover_after_crash(connection)
-        logger.info("RoadVision worker ready")
-        while True:
-            result = poll_once(connection)
-            if result is None:
-                time.sleep(settings.WORKER_POLL_SECONDS)
 
 
 def main() -> None:
