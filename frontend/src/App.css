@@ -495,4 +495,12 @@ button:disabled {
     width: 100%;
     text-align: center;
   }
+
+  .history-list li {
+    flex-wrap: wrap;
+  }
+
+  .history-list li > div {
+    flex-basis: 100%;
+  }
 }
