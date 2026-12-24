@@ -17,7 +17,7 @@ delete incomplete playback files, and mark the job failed.
 
 On SIGTERM or SIGINT the worker stops its active subprocess, marks the job
 failed, and only then releases the lock. Subprocess output is kept in worker.log
-in the job folder; the API does not serve that file.
+and stage durations in timings.json, both in the job folder; the API serves neither.
 
 There is no automatic retry of expensive inference; failed jobs stay failed until
 the user retries packaging. A claimed job that already lists all four analysis
@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import atexit
 import fcntl
+import json
 import os
 import signal
 import subprocess
@@ -54,6 +55,7 @@ from backend.video_packaging import PackagingError, package_for_browser
 logger = get_logger("roadvision.worker")
 
 WORKER_LOG = "worker.log"
+TIMINGS_FILE = "timings.json"
 SHUTDOWN_ERROR = "worker stopped before completion"
 STOP_CHECK_SECONDS = 0.2
 # Short, because runuser in the container kills the worker 2 seconds after SIGTERM.
@@ -267,6 +269,18 @@ def _append_log(output_dir: Path, message: str) -> None:
         logger.warning("could not write %s: %s", WORKER_LOG, exc)
 
 
+def _record_timings(output_dir: Path, **values: float) -> None:
+    """Merge values into timings.json. A failure here never fails the job."""
+
+    path = output_dir / TIMINGS_FILE
+    try:
+        timings = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        timings.update({name: round(value, 6) for name, value in values.items()})
+        path.write_text(json.dumps(timings, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except (OSError, ValueError, AttributeError) as exc:
+        logger.warning("could not write %s: %s", TIMINGS_FILE, exc)
+
+
 def _log_tail(log_path: Path, *, limit: int = 4000) -> str:
     with log_path.open("rb") as log:
         log.seek(max(0, log_path.stat().st_size - limit))
@@ -315,6 +329,7 @@ def run_roadvision(input_path: Path, output_dir: Path) -> None:
 
 
 def process_claimed_job(connection, job: dict) -> dict:
+    claimed_at = time.time()
     job_id = job["job_id"]
     video_id = job["video_id"]
     input_path = settings.UPLOAD_ROOT / video_id / STORED_FILENAME
@@ -331,6 +346,7 @@ def process_claimed_job(connection, job: dict) -> dict:
         logger.error("processing failed job_id=%s reason=missing_upload", job_id)
         return mark_failed(connection, job_id, error=sanitize_error("uploaded video is missing"))
 
+    started = time.perf_counter()
     try:
         run_roadvision(input_path, output_dir)
     except WorkerShutdown:
@@ -340,11 +356,17 @@ def process_claimed_job(connection, job: dict) -> dict:
         logger.error("processing failed job_id=%s reason=%s", job_id, sanitize_error(str(exc)))
         return mark_failed(connection, job_id, error=sanitize_error(str(exc)))
 
+    _record_timings(
+        output_dir,
+        claimed_at=claimed_at,
+        analysis_seconds=time.perf_counter() - started,
+    )
     return _package_job(connection, job_id, output_dir)
 
 
 def _package_job(connection, job_id: str, output_dir: Path) -> dict:
     analysis_artifacts = list_present_artifacts(output_dir)
+    started = time.perf_counter()
     try:
         package_for_browser(output_dir)
     except WorkerShutdown:
@@ -379,6 +401,7 @@ def _package_job(connection, job_id: str, output_dir: Path) -> dict:
             artifacts=analysis_artifacts,
         )
 
+    _record_timings(output_dir, packaging_seconds=time.perf_counter() - started)
     completed = mark_completed(connection, job_id, artifacts=list(COMPLETED_ARTIFACTS))
     logger.info("processing completed job_id=%s artifacts=%s", job_id, ",".join(COMPLETED_ARTIFACTS))
     return completed
