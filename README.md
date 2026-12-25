@@ -121,7 +121,7 @@ Lane labels and approach-evidence episodes remain **experimental**. They are **n
 ## Engineering decisions
 
 - API/worker split with flock locking, timeouts, and interrupted-job recovery
-- Separate FFmpeg `playback.mp4` for browser seeking vs OpenCV `annotated.mp4`
+- The worker encodes the annotated video once, as H.264, so `playback.mp4` needs no second encode; the CLI default stays OpenCV mp4v
 - Private single-admin auth (Argon2id, CSRF, rate limits, quotas) — not multi-tenant SaaS
 - Same Compose stack on Azure; SSH tunnel first; deallocate between demos
 

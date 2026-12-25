@@ -140,13 +140,16 @@ def validate_lane_polygon(left_fit, right_fit, image_width):
     return True
 
 
-def detect_lane(frame):
+def detect_lane(frame, *, draw=True):
     """
     Detect approximately straight ego-lane boundaries.
 
     Returns:
         annotated_frame: image with lane overlay
         lane_info: dictionary containing detection information
+
+    With ``draw=False`` the first item is None. The detection is
+    the same; only the copy and the overlay are skipped.
     """
 
     height, width = frame.shape[:2]
@@ -252,8 +255,6 @@ def detect_lane(frame):
         left_fit, right_fit, width
     )
 
-    annotated = frame.copy()
-
     lane_info = {
         "valid": valid,
         "left_fit": left_fit,
@@ -263,7 +264,7 @@ def detect_lane(frame):
     }
 
     if not valid:
-        return annotated, lane_info
+        return (frame.copy() if draw else None), lane_info
 
     # -------------------------------------
     # 7. Construct ego-lane polygon
@@ -280,6 +281,9 @@ def detect_lane(frame):
     ]], dtype=np.int32)
 
     lane_info["polygon"] = polygon[0].tolist()
+
+    if not draw:
+        return None, lane_info
 
     # -------------------------------------
     # 8. Draw overlay

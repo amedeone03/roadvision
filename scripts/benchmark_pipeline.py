@@ -53,7 +53,8 @@ DEFAULT_PLAN = ROOT / "configs" / "benchmark.yaml"
 PACKAGES = ("torch", "ultralytics", "onnxruntime", "opencv-python",
             "opencv-python-headless", "numpy")
 PLAN_KEYS = {"runs", "cooldown_seconds", "min_idle_percent", "videos", "configurations"}
-CONFIGURATION_KEYS = {"name", "kind", "video", "device", "backend", "model", "python"}
+CONFIGURATION_KEYS = {"name", "kind", "video", "device", "backend", "model", "python",
+                      "checkout", "commit", "environment"}
 
 # The public clip: 600 frames of rv-seq-06, a CC0 file on Wikimedia Commons.
 CLIP_SOURCE_SHA256 = "b4db87354dacb055f84b701048ecf0829678bb95f53197f9a5055ff54d0fe4ff"
@@ -220,6 +221,9 @@ def check_inputs(plan: dict) -> None:
     needed = [_path(video["path"]) for video in plan["videos"].values()]
     for item in plan["configurations"]:
         needed.append(_model_path(item))
+        if item.get("checkout"):
+            # The measured code loads its own copy of the default model.
+            needed.append(_checkout(item) / _model_path(item).name)
         if item.get("python"):
             needed.append(_path(item["python"]))
     missing = sorted({str(path) for path in needed if not path.is_file()})
@@ -242,7 +246,10 @@ def measure_pipeline(configuration: dict, video: Path, folder: Path) -> dict:
     if configuration.get("model"):
         command += ["--model", str(_path(configuration["model"]))]
     started = time.perf_counter()
-    completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+    completed = subprocess.run(
+        command, cwd=_checkout(configuration), capture_output=True, text=True, check=False,
+        env={**os.environ, **_environment(configuration)},
+    )
     elapsed = time.perf_counter() - started
     if completed.returncode != 0:
         raise BenchmarkError(completed.stderr.strip()[-400:] or "roadvision failed")
@@ -294,11 +301,12 @@ def measure_job(configuration: dict, video: Path, folder: Path, phase: float) ->
         "ROADVISION_JOB_OUTPUT_DIR": str(folder / "jobs"),
         "ROADVISION_WORKER_DEVICE": configuration["device"],
         "PYTHONUNBUFFERED": "1",
+        **_environment(configuration),
     }
     with log_path.open("w", encoding="utf-8") as log:
         worker = subprocess.Popen(
             [sys.executable, "-m", "backend.worker"],
-            cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+            cwd=_checkout(configuration), env=env, stdout=log, stderr=subprocess.STDOUT,
         )
     try:
         _wait_until(lambda: "worker ready" in log_path.read_text(), worker, 60.0, 0.01)
@@ -374,6 +382,20 @@ def describe_code(commit: str | None) -> dict:
     return {"commit": head, "uncommitted_changes": None if status is None else bool(status)}
 
 
+def describe_checkout(configuration: dict) -> dict:
+    """The version that ran, for a configuration that names another checkout."""
+
+    if not configuration.get("checkout"):
+        return {}
+    folder = _checkout(configuration)
+    head = _output(["git", "rev-parse", "HEAD"], folder) or configuration.get("commit")
+    if not head:
+        raise BenchmarkError(f"{configuration['name']}: cannot read the Git commit; set commit")
+    status = _output(["git", "status", "--porcelain", "--untracked-files=no"], folder)
+    return {"code": {"commit": head,
+                     "uncommitted_changes": None if status is None else bool(status)}}
+
+
 def describe_configuration(configuration: dict) -> dict:
     from roadvision.config import RoadVisionConfig
 
@@ -389,6 +411,9 @@ def describe_configuration(configuration: dict) -> dict:
         "model": {"file": model.name, "sha256": sha256(model)},
         "tracker": {"file": tracker.name, "sha256": sha256(tracker)},
         "software": _software(python),
+        **describe_checkout(configuration),
+        **({"environment": _environment(configuration)}
+           if configuration.get("environment") else {}),
     }
 
 
@@ -524,6 +549,8 @@ def summarize(document: dict) -> list[dict]:
         runs = [run for run in document["runs"]
                 if run["configuration"] == configuration["name"]]
         good = [run for run in runs if run["status"] == "ok"]
+        results = {(run["outputs"]["observations_sha256"], run["outputs"]["events_sha256"])
+                   for run in good}
         metrics = {}
         if good:
             for name, _, _ in METRICS[configuration["kind"]]:
@@ -534,10 +561,8 @@ def summarize(document: dict) -> list[dict]:
             "failed": len(runs) - len(good),
             "metrics": metrics,
             "stages": _stage_medians(good),
-            "result_versions": len({
-                (run["outputs"]["observations_sha256"], run["outputs"]["events_sha256"])
-                for run in good
-            }),
+            "results": results,
+            "result_versions": len(results),
         })
     return rows
 
@@ -573,6 +598,7 @@ def compare(first: dict, second: dict) -> dict | None:
         "metric": metric,
         "ratio": ratio,
         "ranges_overlap": a["min"] <= b["max"] and b["min"] <= a["max"],
+        "same_results": first["results"] == second["results"],
     }
 
 
@@ -590,7 +616,7 @@ def render_report(document: dict) -> str:
         "|---|---|",
         f"| Measured | {document['started_at']} to {document['finished_at'] or 'unfinished'} |",
         f"| Commit | `{code['commit']}`{_dirty(code)} |",
-        f"| Machine | {machine['chip']}, {machine['logical_cpus']} CPUs, "
+        f"| Machine | {machine['chip'] or 'Unknown processor'}, {machine['logical_cpus']} CPUs, "
         f"{machine['memory_gib']} GiB |",
         f"| System | {machine['system']}, FFmpeg {machine['ffmpeg']} |",
         f"| Power | {_joined(run['conditions']['power'] for run in document['runs'])} |",
@@ -686,6 +712,10 @@ def _comparisons(rows: list[dict]) -> list[str]:
                 continue
             verdict = ("the ranges overlap, so this is not a clear difference"
                        if result["ranges_overlap"] else "the ranges do not overlap")
+            if first["configuration"].get("code") or second["configuration"].get("code"):
+                verdict += ("; both wrote identical observations and events"
+                            if result["same_results"]
+                            else "; their observations or events differ")
             lines.append(
                 f"- `{second['configuration']['name']}` runs at {result['ratio']:.2f} times the "
                 f"speed of `{first['configuration']['name']}` "
@@ -707,6 +737,15 @@ def _inputs(document: dict) -> list[str]:
         software = ", ".join(f"{name} {value}" for name, value in item["software"].items())
         lines.append(f"| `{item['name']}` | {item['backend']} | {item['device']} | "
                      f"{item['model']['file']} | `{item['model']['sha256']}` | {software} |")
+    versions = [item for item in document["configurations"]
+                if item.get("code") or item.get("environment")]
+    if versions:
+        lines += ["", "| Configuration | Code | Environment |", "|---|---|---|"]
+        for item in versions:
+            code = item.get("code") or document["code"]
+            environment = ", ".join(f"`{name}={value}`" for name, value
+                                    in item.get("environment", {}).items()) or "default"
+            lines.append(f"| `{item['name']}` | `{code['commit']}`{_dirty(code)} | {environment} |")
     return lines
 
 
@@ -746,10 +785,18 @@ def _model_path(configuration: dict) -> Path:
     return _path(configuration.get("model") or RoadVisionConfig().detector.model_path)
 
 
-def _output(command: list[str]) -> str | None:
+def _checkout(configuration: dict) -> Path:
+    return _path(configuration["checkout"]) if configuration.get("checkout") else ROOT
+
+
+def _environment(configuration: dict) -> dict[str, str]:
+    return {name: str(value) for name, value in (configuration.get("environment") or {}).items()}
+
+
+def _output(command: list[str], folder: Path = ROOT) -> str | None:
     if shutil.which(command[0]) is None:
         return None
-    completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+    completed = subprocess.run(command, cwd=folder, capture_output=True, text=True, check=False)
     return completed.stdout.strip() if completed.returncode == 0 else None
 
 

@@ -19,11 +19,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from roadvision.config import (
+    VIDEO_CODECS,
     ConfigError,
     RoadVisionConfig,
     load_config,
     validate_config,
 )
+from roadvision.h264 import VideoEncodeError
 from roadvision.pipeline import PipelineError, PipelineResult, run_video
 
 
@@ -54,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
             result = run_video(config, profile=True)
         else:
             result = run_video(config)
-    except (ConfigError, PipelineError) as exc:
+    except (ConfigError, PipelineError, VideoEncodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -143,6 +145,14 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     run.add_argument(
+        "--video-codec",
+        choices=VIDEO_CODECS,
+        help=(
+            "Codec of the annotated video. Overrides output.video_codec. "
+            "h264 needs FFmpeg and plays in browsers."
+        ),
+    )
+    run.add_argument(
         "--profile",
         action="store_true",
         help=(
@@ -181,7 +191,12 @@ def apply_overrides(
     if getattr(args, "model", None) is not None:
         detector = replace(detector, model_path=str(args.model))
 
-    return replace(config, video=video, detector=detector)
+    output = config.output
+
+    if getattr(args, "video_codec", None) is not None:
+        output = replace(output, video_codec=args.video_codec)
+
+    return replace(config, video=video, detector=detector, output=output)
 
 
 def print_summary(config: RoadVisionConfig, result: PipelineResult) -> None:

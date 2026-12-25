@@ -29,7 +29,7 @@ RoadVision is an experimental dashcam analysis system that runs object detection
 ## Three architectural tradeoffs to discuss
 
 1. **API vs worker** — keep inference out of the request path; accept single-host flock locking instead of Redis/Celery for a portfolio demo.
-2. **Two video artifacts** — keep OpenCV `annotated.mp4` for analysis fidelity; add FFmpeg H.264 `playback.mp4` so browsers can seek (HTTP 206).
+2. **One encode, two names** — the worker pipes frames straight into FFmpeg, so `annotated.mp4` is already H.264 and `playback.mp4` is a link to it. That saves a second encode, but the downloaded video is more compressed than the old mp4v file.
 3. **Evaluation honesty** — ship metric tooling and a frozen dataset plan, but refuse to advertise proxy/model-assisted scores as held-out accuracy until adjudication exists.
 
 ## Verified technologies
