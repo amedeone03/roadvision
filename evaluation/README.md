@@ -33,7 +33,7 @@ These public sets are candidates only. Confirm the current license, the redistri
 | Candidate | Why it is relevant | What to verify |
 |---|---|---|
 | BDD100K | Driving video, boxes, and lane markings | Current Berkeley terms. Whether the files include identity tracks and any ego-lane attribute. They do not already use this protocol. |
-| KITTI Tracking | Boxes and track ids on driving video | The commonly cited terms are CC BY-NC-SA. Confirm the download you use. There is no ego-lane membership label. |
+| KITTI Tracking | Boxes and track ids on driving video | The commonly cited terms are CC BY-NC-SA. Downloading requires registration. There is no ego-lane membership label. |
 | nuScenes | Camera images with tracked objects | Non-commercial and commercial terms differ. A 3D box is not one of these 2D lane labels. |
 | Waymo Open Dataset | Large driving set with 2D boxes and tracks | The research license and any restriction on derived benchmarks. Ego-lane membership is not the published label. |
 | CULane, TuSimple, CurveLanes | Lane markings | Useful for lane geometry, not for vehicle detection or tracking. |
