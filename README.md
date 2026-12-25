@@ -13,11 +13,11 @@ RoadVision is a computer vision pipeline for dashcam video, with the engineering
 > **Experimental.** RoadVision is not a collision-warning system or a safety-certified ADAS, and it does not estimate physical time to collision.
 
 <p align="center">
-  <img src="assets/portfolio/04-annotated-playback.png" alt="A finished job in the RoadVision web app, with the annotated video" width="920" />
+  <a href="assets/portfolio/demo-walkthrough.mp4"><img src="assets/portfolio/demo-walkthrough.gif" alt="Walkthrough of the RoadVision web app: sign in, upload a clip, watch the annotated video, check the summary and reopen a past job" width="920" /></a>
 </p>
 
 <p align="center">
-  <a href="assets/portfolio/demo-walkthrough.mp4"><strong>30-second walkthrough</strong></a>
+  <a href="assets/portfolio/demo-walkthrough.mp4"><strong>Walkthrough video (43 seconds)</strong></a>
   ·
   <a href="#results">Results</a>
   ·

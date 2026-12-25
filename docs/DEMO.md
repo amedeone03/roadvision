@@ -7,26 +7,28 @@ Generated on the local Docker stack and stored under [`assets/portfolio/`](../as
 | Asset | Role |
 |---|---|
 | `01-login.png` … `06-downloads.png` | UI stills |
-| `demo-walkthrough.mp4` | ~30s real browser walkthrough |
+| `demo-walkthrough.mp4`, `.gif` | 43 s real browser walkthrough of v2.1. The GIF plays in the README |
 | `architecture-overview.svg` | Architecture graphic for README |
 
 Older assets kept as-is: `assets/demo.gif`, `assets/limitations.png`.
 
 ### How the walkthrough was captured
 
-1. Local Compose UI on `http://127.0.0.1:18080` (port chosen to avoid unrelated local services on `8080`).
-2. Login screen recorded with **empty** credential fields.
-3. Authenticated steps used a **short-lived signed session cookie** minted inside the API container — the administrator password was **not** typed, displayed, or saved into media.
-4. Upload used the local smoke clip `.smoke/short.mp4` (~3 s, 1080p).
-5. Closing card summarizes the architecture/stack (no Azure portal, no secrets).
+1. A separate local Compose stack with empty storage and a throwaway `demo` account, deleted afterwards. The password field shows dots only.
+2. Chrome was driven by a script, which added the captions and the mouse pointer. Everything else is the real app at v2.1.0.
+3. The clip is 8 seconds of the local reference drive. Number plates were blurred before upload, so the results differ slightly from the unblurred drive.
+4. The wait for processing is sped up about 5.6 times and labeled in the video. It ran in Docker on an Apple M4, on the CPU.
+
+The stills come from the earlier v2.0 interface, which had no list of past jobs.
 
 ### Privacy checklist used
 
-- [x] No passwords or filled password fields
+- [x] No real passwords. The walkthrough shows a throwaway password as dots
 - [x] No session cookie values in screenshots/docs
 - [x] No SSH keys, subscription IDs, or Azure portal blades
 - [x] No `.env` contents
 - [x] Disclaimer visible in UI frames
+- [x] No readable number plates in the walkthrough
 
 ## Optional longer 60–90s recording (manual)
 
