@@ -13,31 +13,32 @@
 
 | Document | Contents | How far to trust it |
 |---|---|---|
-| [Speed benchmark](BENCHMARK.md) | Pipeline and worker speed on an Apple M4 | Five runs per setup, raw data included |
+| [Argoverse-HD evaluation](../evaluation/argoverse_hd.md) | Detection and tracking on 24 public city drives | Independent labels; metrics agree with TrackEval |
+| [Speed benchmark](BENCHMARK.md) | Pipeline and web job speed on an Apple M4 | Five runs per setup, raw data included |
 | [Azure performance](AZURE_PERFORMANCE.md) | One short clip on a CPU-only VM | Single run |
 | [Evaluation status](EVALUATION_STATUS.md) | What is and is not verified about accuracy | Read this before quoting any accuracy figure |
-| [Evaluation design](../evaluation/README.md) | Dataset, annotation protocol and metrics | Design; no verified score yet |
+| [Evaluation design](../evaluation/README.md) | The project’s own dataset, annotation protocol and metrics | Design; its held-out recordings are not scored |
 
 ## Project history
 
 - [Development history](development_history.md) summarizes each phase.
 - [Technical assessment and v2.1 roadmap](V2.1_ROADMAP.md) lists the findings and the current milestones.
-- [v2.0.0 changes](CHANGELOG_v2.0.0.md)
+- [v2.0.0 release notes](GITHUB_RELEASE_v2.0.0.md)
 
 ### Research notes
 
-These record experiments as they were run, mostly on one 1,728-frame drive. Their accuracy figures are exploratory, and later documents replace some of their speed figures.
+The notes in [`research/`](research/) record experiments as they were run, mostly on one 1,728-frame drive. Their accuracy figures are exploratory, and later documents replace some of their speed figures.
 
 | Phase | Notes |
 |---|---|
-| Tracking | [Tracker comparison and tuning](tracking_experiments.md) |
-| 4. Lane association | [Vehicle-to-lane association](association_experiments.md) |
-| 5. Motion | [Distance and relative motion](phase5_motion_estimation.md) |
-| 6. Approach evidence | [Lane-aware approach evidence](phase6_risk_assessment.md) |
-| 7. Exploratory audit | [Evaluation and robustness](phase7_evaluation.md) |
-| 8. Integration | [Single-command pipeline and regression check](phase8_integration.md) |
-| Performance | [Baseline](performance_baseline.md) · [Inference diagnostics](inference_diagnostics.md) · [ONNX Runtime](onnx_benchmark.md) · [Core ML provider](coreml_provider_benchmark.md) · [Core ML, full video](coreml_full_validation.md) |
+| Tracking | [Tracker comparison and tuning](research/tracking_experiments.md) |
+| 4. Lane association | [Vehicle-to-lane association](research/association_experiments.md) |
+| 5. Motion | [Distance and relative motion](research/phase5_motion_estimation.md) |
+| 6. Approach evidence | [Lane-aware approach evidence](research/phase6_risk_assessment.md) |
+| 7. Exploratory audit | [Evaluation and robustness](research/phase7_evaluation.md) |
+| 8. Integration | [Single-command pipeline and regression check](research/phase8_integration.md) |
+| Performance | [Baseline](research/performance_baseline.md) · [Inference diagnostics](research/inference_diagnostics.md) · [ONNX Runtime](research/onnx_benchmark.md) · [Core ML provider](research/coreml_provider_benchmark.md) · [Core ML, full video](research/coreml_full_validation.md) |
 
 ## Presentation
 
-[Portfolio notes](PORTFOLIO.md) · [Demo and screenshots](DEMO.md) · [v2.0.0 release notes](GITHUB_RELEASE_v2.0.0.md) · [v2.0.0 release checklist](RELEASE_CHECKLIST.md)
+[Demo and screenshots](DEMO.md)

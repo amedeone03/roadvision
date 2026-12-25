@@ -1,6 +1,6 @@
 # Multi-Object Tracking: Design and Experimental Evaluation
 
-> **Correction, December 2026:** these experiments passed only detections of 0.25 confidence or higher to ByteTrack, and its high-confidence threshold is also 0.25. The low-confidence stage described in section 2 therefore received no boxes. The measurements below are unchanged.
+> **Correction, December 2026:** these experiments passed only detections of 0.25 confidence or higher to ByteTrack, and its high-confidence threshold is also 0.25. The low-confidence stage described in section 2 therefore received no boxes. The measurements below are unchanged. A lower threshold was later [tested on independent labels](../../evaluation/argoverse_hd.md#a-lower-detection-threshold) and made little difference.
 
 ## 1. Objective
 

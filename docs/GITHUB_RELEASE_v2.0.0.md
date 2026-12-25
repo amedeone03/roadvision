@@ -44,7 +44,6 @@ RoadVision v2.0 turns the v1 CLI perception pipeline into an authenticated web a
 - README demo & screenshots: `assets/portfolio/`
 - Architecture: `docs/ARCHITECTURE.md`
 - Evaluation status: `docs/EVALUATION_STATUS.md`
-- Portfolio/CV kit: `docs/PORTFOLIO.md`
 
 ## Upgrade notes
 

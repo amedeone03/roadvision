@@ -9,7 +9,7 @@ RoadVision separates **operational tests** (API, worker, auth, Docker, CI) from 
 - Metric calculation infrastructure for a development subset
 - Detection and tracking scores on the public Argoverse-HD validation set, with metrics that match TrackEval ([argoverse_hd.md](../evaluation/argoverse_hd.md)). At IoU 0.50, vehicles score HOTA 0.427, precision 0.928 and recall 0.390, and people score HOTA 0.231, precision 0.859 and recall 0.177
 - Model-assisted development evaluation and proxy diagnostics
-- Exploratory Phase 7 audit notes on a small manually reviewed set ([phase7_evaluation.md](phase7_evaluation.md), [phase8_integration.md](phase8_integration.md))
+- Exploratory Phase 7 audit notes on a small manually reviewed set ([phase7_evaluation.md](research/phase7_evaluation.md), [phase8_integration.md](research/phase8_integration.md))
 
 ## What is not complete
 

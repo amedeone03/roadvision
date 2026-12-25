@@ -4,7 +4,11 @@
 [![Version](https://img.shields.io/github/v/tag/amedeone03/roadvision?label=version&sort=semver)](https://github.com/amedeone03/roadvision/releases/tag/v2.0.0)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
-RoadVision analyzes dashcam video. It detects and tracks road users, relates them to the ego lane, and records when a vehicle appears to grow in the image. It runs from the command line or as a web app with a background worker.
+RoadVision is a computer vision pipeline for dashcam video, with the engineering to run and measure it. It detects and tracks road users, relates them to the ego lane, and records when a vehicle appears to grow in the image. It runs from the command line or as a containerized web app with a background worker.
+
+- **Measured accuracy:** scored on 24 public city drives with independent labels. It finds 39% of labeled vehicles, and 93% of the vehicle boxes it reports are right.
+- **Measured speed:** web jobs finish 1.25 to 1.29 times as fast as before, with identical data files.
+- **Tested as shipped:** CI builds the Docker images and runs a job from sign-in to playback.
 
 > **Experimental.** RoadVision is not a collision-warning system or a safety-certified ADAS, and it does not estimate physical time to collision.
 
@@ -43,30 +47,42 @@ The web app adds sign-in, uploads, a job queue, playback with seeking, and downl
 
 ## Results
 
-### Speed
-
-Medians of five runs on an Apple M4 laptop in normal use, at 1920×1080. The rate leaves out startup.
-
-| Setup | Video | Frames per second (lowest–highest) |
-|---|---|---:|
-| PyTorch, GPU | Public clip, 600 frames | 33.48 (32.91–34.85) |
-| PyTorch, CPU | Public clip, 600 frames | 28.92 (26.51–29.18) |
-| PyTorch, GPU | Reference drive, 1,728 frames | 38.23 (37.31–39.16) |
-| ONNX Runtime with Core ML, experimental | Reference drive, 1,728 frames | 48.14 (46.25–49.32) |
-
-The method, raw data and command are in the [speed benchmark](docs/BENCHMARK.md).
-
-On a two-core Azure VM without a GPU, one 180-frame 1080p clip took 25.79 s to analyze (6.98 frames per second, startup included). That is a [single run](docs/AZURE_PERFORMANCE.md), not a benchmark.
-
 ### Accuracy
 
-No independently verified accuracy is published yet. An evaluation against public, independently labeled driving video is in progress. Until it is finished, treat every accuracy figure in this repository as exploratory. The [evaluation status](docs/EVALUATION_STATUS.md) explains what each one can support.
+Detection and tracking were scored on [Argoverse-HD](evaluation/argoverse_hd.md): 24 drives and 15,062 frames, with labels that nobody on this project drew. The model is the stock YOLO11n, and nothing was trained or tuned on these drives.
+
+| Class | Precision | Recall | HOTA | IDF1 |
+|---|---:|---:|---:|---:|
+| Vehicles (car, bus, truck) | 0.928 | 0.390 | 0.427 | 0.492 |
+| People | 0.859 | 0.177 | 0.231 | 0.269 |
+
+Three quarters of the missed vehicles are under 50 pixels tall, so small or far away. Share of labeled vehicles found, by height in the image:
+
+| Up to 25 px | 25–50 px | 50–100 px | Over 100 px |
+|---:|---:|---:|---:|
+| 1.0% | 19.1% | 54.2% | 87.0% |
+
+Precision and recall are at IoU 0.50 and the default 0.25 confidence. The metric code agrees with the reference tool TrackEval on every value compared. The drives come from two US cities, so the scores do not predict every camera or road. The labels say nothing about lanes or approach episodes, whose accuracy is not measured. See [all classes, limits and commands](evaluation/argoverse_hd.md).
+
+### Speed
+
+Web jobs used to draw a lane overlay that was thrown away, and encoded the video twice. Removing both, with a faster encoder preset, gave the same detections in less time. Medians of five runs on a 25-second 1080p clip:
+
+| Upload queued to result ready | Before | Now | Gain |
+|---|---:|---:|---:|
+| Mac (Apple M4), GPU | 23.88 s | 19.14 s | 1.25 times |
+| Linux container limited to 1.5 CPUs, same Mac | 82.18 s | 63.67 s | 1.29 times |
+
+The container uses the Azure worker’s limits but not its processor, so this is not an Azure speed. The only [Azure measurement](docs/AZURE_PERFORMANCE.md) is a single run from before these changes: 180 frames in 25.79 s (6.98 frames per second, startup included) on a two-core VM without a GPU.
+
+The command-line pipeline processed the same clip at about 37 frames per second on the Mac’s GPU, not counting startup. An experimental Core ML backend was 1.26 times as fast as PyTorch on another drive. The [speed benchmark](docs/BENCHMARK.md) has the ranges, method and raw data.
 
 ## Limitations
 
+- **Small and distant road users are mostly missed**, as the table above shows. People and trucks are weak even at medium sizes.
 - **Lane labels are often missing.** On the reference drive, 67% of observations are `UNKNOWN`. Most of those vehicles are above the fitted lane area, or the frame has no accepted lane.
 - **Approach episodes are not validated.** A manual review of all eight episodes on that drive could not confirm a physical approach in any of them.
-- **ByteTrack’s low-confidence stage is inactive.** Detections below 0.25 are dropped before tracking, so the stage meant to recover them receives none.
+- **ByteTrack’s low-confidence stage is inactive.** Detections below 0.25 are dropped before tracking, so the stage meant to use them receives none. Lowering the threshold to 0.10 raised vehicle HOTA by only 0.003 and false vehicle boxes by 35%, so the default stayed.
 - **One job at a time.** The web app is built for one administrator and one worker on one machine.
 
 ## Architecture

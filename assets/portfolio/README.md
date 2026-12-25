@@ -13,4 +13,4 @@ Real captures from the **local Docker** RoadVision UI (not Azure). Administrator
 | `demo-walkthrough.mp4` | ~30s product walkthrough (H.264, ~300 KB) |
 | `architecture-overview.svg` | Recruiter-friendly architecture diagram |
 
-Do not commit raw long dashcam videos here. Existing historical assets remain in `assets/demo.gif`, `assets/architecture.svg`, and `assets/limitations.png`.
+Do not commit raw long dashcam videos here. Existing historical assets remain in `assets/demo.gif` and `assets/limitations.png`.

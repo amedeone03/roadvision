@@ -73,4 +73,4 @@ On the Apple M4 full recording, a paired unprofiled PyTorch/MPS run took 46.5107
 
 2,632 of 2,656 reference observations matched geometrically, with median IoU 0.997. All eight evidence episodes were recovered. One episode ends one frame earlier, one keeps its window but changes an interruption count, and 115 matched observations differ in approach state. Track IDs are not interchangeable between backends. Those differences are backend numerical behavior, not a retune, and they are not a claim of better tracking or safer warnings.
 
-Details are in [the Core ML provider benchmark](coreml_provider_benchmark.md) and [the full-video validation](coreml_full_validation.md).
+Details are in [the Core ML provider benchmark](research/coreml_provider_benchmark.md) and [the full-video validation](research/coreml_full_validation.md).
