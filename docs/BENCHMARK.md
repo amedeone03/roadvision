@@ -22,6 +22,23 @@ Eight of the 25 runs started with less than 85% idle CPU. Four of those were `mp
 
 These figures do not apply to Azure. The documented [Azure run](AZURE_PERFORMANCE.md) is still a single run on another video.
 
+## Faster web jobs, 25 December 2026
+
+Two changes make a web job finish sooner without changing its data: the pipeline no longer draws a lane overlay that it discarded, and the worker encodes the annotated video once, with a faster x264 preset, instead of twice. The versions took turns, five runs each, on the public clip. Figures are medians, with the lowest and highest run in brackets.
+
+| Queued to completed, s | Before | One encode, no overlay | Also `veryfast` (current) | Gain |
+|---|---:|---:|---:|---:|
+| Mac, `mps` | 23.88 (23.13–24.71) | 19.85 (18.96–20.63) | 19.14 (18.20–19.76) | 1.25 times |
+| Linux container, CPU | 82.18 (81.84–83.77) | 74.18 (73.25–74.70) | 63.67 (62.02–64.53) | 1.29 times |
+
+- **Same data:** on each machine, every version wrote identical `observations.csv` and `events.csv` files.
+- **Clear gains:** before and current do not overlap on either machine. In the container, the preset alone is also a clear gain. On the Mac its total times overlap those of the previous step, although analysis alone does not (17.70–18.07 s against 18.71–18.78 s).
+- **Overlay alone:** the steady rate on `mps` rose from 35.82 (35.28–35.99) to 37.29 (37.15–37.42) FPS, 1.04 times. In a whole web job this step is too small to separate from the spread.
+- **Threads:** limiting PyTorch to one thread to fit the 1.5 CPU quota made no clear difference, so the Compose files are unchanged.
+- **Cost:** `annotated.mp4` is now H.264 instead of mp4v, so the download is more compressed. On this clip its SSIM against a lossless encode is 0.988, against 0.991 before, and it takes 19 MB instead of 54 MB. `playback.mp4` stays at 0.988 SSIM, with a PSNR of 40.9 dB against 41.3 dB. The command line still writes mp4v by default.
+
+The container had the worker limits of `docker-compose.azure.yml`: a 1.5 CPU quota on two CPUs, and 2500 MB. It ran on an Apple M4, so it shows the effect of the limits and not the speed of the Azure VM, which was not measured. The Mac was on battery throughout. Raw data: [Mac report](benchmarks/2026-12-25-web-job-mac.md) and [JSON](benchmarks/2026-12-25-web-job-mac.json), [container report](benchmarks/2026-12-25-web-job-linux.md) and [JSON](benchmarks/2026-12-25-web-job-linux.json).
+
 ## Run it
 
 The benchmark needs FFmpeg, the project’s Python environment and `yolo11n.pt` in the repository root.
@@ -48,6 +65,10 @@ The benchmark needs FFmpeg, the project’s Python environment and `yolo11n.pt` 
 Without `--only`, every configuration in [`configs/benchmark.yaml`](../configs/benchmark.yaml) runs. The two `drive-` configurations need the private reference drive, and `drive-coreml` also needs the exported ONNX file and its own environment ([setup](optional_coreml_backend.md)). On Linux, copy the plan, set `device: cpu`, and pass the copy with `--plan`.
 
 With FFmpeg 9.1 the clip’s SHA-256 is `593112c7b7d71d7123ef878508afddd2a308a4e59ddd404fb1bdd162b841771b`. Another x264 build can produce different bytes from the same frames. Compare two results only when their clip checksums match, or copy the clip between the machines.
+
+## Compare two versions
+
+Clone the repository once per version, check out the commit, and copy `yolo11n.pt` into each clone. In a copy of the plan, give each configuration a `checkout` folder. The versions then take turns in one run, and the report says whether they wrote the same observations and events. `environment` sets variables, such as `OMP_NUM_THREADS`, for one configuration.
 
 ## What is measured
 

@@ -1,12 +1,14 @@
-"""Convert OpenCV mp4v annotated videos into browser-playable H.264 MP4 files.
+"""Provide a browser-playable H.264 playback.mp4 for an analyzed video.
 
-RoadVision still writes annotated.mp4 with OpenCV. This module packages a separate
-playback.mp4 for Chrome/Safari/Firefox without changing perception algorithms.
+The worker asks RoadVision for an H.264 annotated.mp4, so playback.mp4 is normally
+a second name for that file. An mp4v annotated.mp4 from an older job, or from a run
+without FFmpeg, is encoded here instead.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -29,6 +31,7 @@ class PackagingError(RuntimeError):
     """Raised when browser packaging cannot produce a valid playback.mp4."""
 
 
+# roadvision/h264.py encodes new videos with the same settings.
 def build_ffmpeg_command(source: Path, destination: Path) -> list[str]:
     return [
         settings.FFMPEG_BIN,
@@ -40,7 +43,7 @@ def build_ffmpeg_command(source: Path, destination: Path) -> list[str]:
         "-pix_fmt",
         "yuv420p",
         "-preset",
-        "fast",
+        "veryfast",
         "-crf",
         "23",
         "-movflags",
@@ -69,6 +72,22 @@ def build_ffprobe_command(path: Path) -> list[str]:
 
 def ffmpeg_available() -> bool:
     return shutil.which(settings.FFMPEG_BIN) is not None and shutil.which(settings.FFPROBE_BIN) is not None
+
+
+def can_encode_h264() -> bool:
+    """Encode one small frame, so a broken FFmpeg is found before a long analysis."""
+
+    if not ffmpeg_available():
+        return False
+    command = [
+        settings.FFMPEG_BIN, "-v", "error", "-f", "lavfi", "-i", "color=size=64x64",
+        "-frames:v", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "null", "-",
+    ]
+    try:
+        completed = _run(command, capture_output=True, text=True, timeout=30, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return completed.returncode == 0
 
 
 def probe_h264_yuv420p(path: Path) -> dict:
@@ -124,6 +143,24 @@ def is_valid_playback(path: Path) -> bool:
     return True
 
 
+def _reuse_annotated(annotated: Path, playback: Path, temporary: Path) -> None:
+    """Give annotated.mp4 the second name playback.mp4, or copy it if links fail."""
+
+    temporary.unlink(missing_ok=True)
+    playback.unlink(missing_ok=True)
+    try:
+        os.link(annotated, playback)
+        return
+    except OSError:
+        pass
+    try:
+        shutil.copyfile(annotated, temporary)
+        temporary.replace(playback)
+    except OSError as exc:
+        temporary.unlink(missing_ok=True)
+        raise PackagingError(f"could not copy the annotated video: {exc}") from exc
+
+
 def package_for_browser(
     output_dir: Path,
     *,
@@ -149,6 +186,10 @@ def package_for_browser(
         raise PackagingError(
             "ffmpeg/ffprobe are not installed; install FFmpeg to enable browser playback"
         )
+
+    if is_valid_playback(annotated):
+        _reuse_annotated(annotated, playback, temporary)
+        return playback
 
     temporary.unlink(missing_ok=True)
     command = build_ffmpeg_command(annotated, temporary)

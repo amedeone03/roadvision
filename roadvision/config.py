@@ -217,6 +217,8 @@ SELECTED_TRACKER_FILE = {
     "fuse_score": True,
 }
 
+VIDEO_CODECS = ("mp4v", "h264")
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _LANE_DETECTOR_PATH = _REPO_ROOT / "src" / "lanes" / "lane_detector.py"
 
@@ -395,6 +397,12 @@ class OutputConfig:
     metadata_json: str = _opt(
         "metadata.json",
         "Phase 8 output contract, written inside video.output_dir.",
+    )
+    video_codec: str = _opt(
+        "mp4v",
+        "Phase 8 wrote mp4v with OpenCV alone. h264 pipes the "
+        "frames to FFmpeg; the web worker uses it so that browsers can "
+        "play the video without a second encode.",
     )
 
 
@@ -725,6 +733,10 @@ def _build(data: dict[str, Any]) -> RoadVisionConfig:
                 output["metadata_json"],
                 "output.metadata_json",
             ),
+            video_codec=_as_str(
+                output["video_codec"],
+                "output.video_codec",
+            ),
         ),
         lane_detector=LaneDetectorConfig(
             blur_kernel=_as_pair(
@@ -954,6 +966,11 @@ def _validate(config: RoadVisionConfig) -> None:
 
     if len(set(filenames)) != len(filenames):
         raise ConfigError("Output file names must be distinct")
+
+    if config.output.video_codec not in VIDEO_CODECS:
+        raise ConfigError(
+            f"output.video_codec must be one of {', '.join(VIDEO_CODECS)}"
+        )
 
     _assert_lane_detector_locked(config.lane_detector)
 

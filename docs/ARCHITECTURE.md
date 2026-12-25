@@ -25,7 +25,7 @@ flowchart TB
   subgraph Async["Asynchronous processing path"]
     Worker["backend.worker<br/>flock lock · poll · timeouts"]
     CLI["RoadVision CLI<br/>YOLO11n + ByteTrack<br/>lane · association · evidence"]
-    FFmpeg["FFmpeg packaging<br/>H.264 / yuv420p / +faststart"]
+    FFmpeg["Browser packaging<br/>checks H.264 / yuv420p<br/>encodes only older mp4v files"]
     Jobs[("jobs_data volume<br/>annotated.mp4 · CSVs · metadata.json<br/>playback.mp4")]
     Models[("models_data volume<br/>yolo11n.pt")]
   end
@@ -62,7 +62,7 @@ The React frontend does **not** run YOLO, OpenCV inference, or FFmpeg. Those run
 1. **Login (sync)** — browser obtains CSRF token, posts credentials, receives HttpOnly session cookie.
 2. **Upload (sync)** — authenticated multipart upload to `data/uploads/<video_id>/video.mp4` (Compose: `uploads_data`).
 3. **Create job (sync)** — insert `queued` row in SQLite (`api_data`).
-4. **Process (async)** — worker exclusive-locks `worker.lock`, claims job, runs CLI into `runs/jobs/<job_id>/` (`jobs_data`), then packages `playback.mp4`.
+4. **Process (async)** — worker exclusive-locks `worker.lock`, claims job, runs CLI into `runs/jobs/<job_id>/` (`jobs_data`), then packages `playback.mp4`. The CLI pipes frames to FFmpeg, so `annotated.mp4` is already H.264 and `playback.mp4` is a hard link to it. If a one-frame test encode fails first, the CLI writes mp4v and packaging encodes it.
 5. **Complete (async → sync visible)** — job marked `completed` only after packaging validation; UI polls and then streams playback with HTTP Range.
 6. **Failure** — timeouts, crashes, or packaging errors mark `failed`; analysis artifacts may remain on disk; incomplete playback files are removed.
 7. **Retry packaging** — if all four analysis files are complete, they stay downloadable and `POST /api/jobs/<job_id>/repackage` queues the job again. The worker then only packages it; inference does not run.
