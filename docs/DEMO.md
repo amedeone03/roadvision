@@ -10,7 +10,7 @@ Generated on the local Docker stack and stored under [`assets/portfolio/`](../as
 | `demo-walkthrough.mp4` | ~30s real browser walkthrough |
 | `architecture-overview.svg` | Architecture graphic for README |
 
-Older assets kept as-is: `assets/demo.gif`, `assets/architecture.svg`, `assets/limitations.png`.
+Older assets kept as-is: `assets/demo.gif`, `assets/limitations.png`.
 
 ### How the walkthrough was captured
 
@@ -32,7 +32,7 @@ Older assets kept as-is: `assets/demo.gif`, `assets/architecture.svg`, `assets/l
 
 If you want a fuller voiceover demo for LinkedIn/YouTube:
 
-1. **0–10 s** — Title + one-line pitch from `docs/PORTFOLIO.md`
+1. **0–10 s** — Title + one-sentence summary from the README
 2. **10–20 s** — Login UI (do not show password; cut after username or use OS password manager off-screen)
 3. **20–35 s** — Select MP4 → Upload and Analyze
 4. **35–55 s** — Processing badge / optional sanitized worker logs

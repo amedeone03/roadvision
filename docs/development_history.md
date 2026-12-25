@@ -16,15 +16,15 @@ The implemented behavior is:
 - Image-space approach observations and stabilized evidence events.
 - `annotated.mp4`, `observations.csv`, `events.csv`, and `metadata.json`.
 
-The published check is one 1,728-frame local recording. It produced 2,656 observations, 68 track ids, and 8 evidence episodes at about 34.94 frames/s on an Apple M4. Detection F1 on 20 reviewed frames was 83.87%. Those figures are an exploratory audit, not an independent benchmark. See [Phase 7](phase7_evaluation.md) and [Phase 8](phase8_integration.md).
+The published check is one 1,728-frame local recording. It produced 2,656 observations, 68 track ids, and 8 evidence episodes at about 34.94 frames/s on an Apple M4. Detection F1 on 20 reviewed frames was 83.87%. Those figures are an exploratory audit, not an independent benchmark. See [Phase 7](research/phase7_evaluation.md) and [Phase 8](research/phase8_integration.md).
 
 ## Phase 0 — Performance
 
 Profiling and the experimental ONNX Runtime Core ML backend were added without changing detection, tracking, or event thresholds.
 
-- The unprofiled PyTorch/MPS baseline is 34.94 frames/s on the reference video. The profile is in [the performance baseline](performance_baseline.md). Inference and tracking are about half of measured frame time. Lane detection is about a fifth.
-- ONNX Runtime CPU and Core ML provider checks are in [the ONNX benchmark](onnx_benchmark.md) and [the provider benchmark](coreml_provider_benchmark.md).
-- A paired full-video Core ML run reached about 43 frames/s against a fresh PyTorch/MPS run of about 37 frames/s. The numerical differences and the Apple-only requirements are in [the Core ML validation](coreml_full_validation.md) and [the backend note](optional_coreml_backend.md).
+- The unprofiled PyTorch/MPS baseline is 34.94 frames/s on the reference video. The profile is in [the performance baseline](research/performance_baseline.md). Inference and tracking are about half of measured frame time. Lane detection is about a fifth.
+- ONNX Runtime CPU and Core ML provider checks are in [the ONNX benchmark](research/onnx_benchmark.md) and [the provider benchmark](research/coreml_provider_benchmark.md).
+- A paired full-video Core ML run reached about 43 frames/s against a fresh PyTorch/MPS run of about 37 frames/s. The numerical differences and the Apple-only requirements are in [the Core ML validation](research/coreml_full_validation.md) and [the backend note](optional_coreml_backend.md).
 - The default remains PyTorch on MPS. Core ML needs a separate environment, a static FP32 ONNX file, and macOS. It does not fall back to PyTorch.
 
 ## Phases 1.1–1.4 — Evaluation infrastructure
@@ -64,4 +64,8 @@ What shipped:
 - Keep evaluation proxy metrics and unfinished adjudication documented separately ([EVALUATION_STATUS.md](EVALUATION_STATUS.md)); the UI does not claim verified held-out accuracy.
 - Do not expose a control that runs the held-out evaluation recordings.
 
-Azure measurement notes: [AZURE_PERFORMANCE.md](AZURE_PERFORMANCE.md). Portfolio summary: [PORTFOLIO.md](PORTFOLIO.md).
+Azure measurement notes: [AZURE_PERFORMANCE.md](AZURE_PERFORMANCE.md).
+
+## v2.1 — Measured and trustworthy
+
+All six milestones are merged; v2.1 is not released yet. They fixed worker shutdown and job recovery, added a [repeatable speed benchmark](BENCHMARK.md), container tests, a model checksum and a worker health check, made [web jobs faster](BENCHMARK.md#faster-web-jobs-25-december-2026), and produced the first [scores against independent labels](../evaluation/argoverse_hd.md). The [roadmap](V2.1_ROADMAP.md) has the details and what is still open.

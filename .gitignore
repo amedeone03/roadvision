@@ -34,6 +34,9 @@ data/evaluation/raw/
 data/evaluation/prepared/
 data/evaluation/pilot/
 
+# Personal notes that stay on this machine.
+/private/
+
 # Local secrets and logs
 .env
 .env.*

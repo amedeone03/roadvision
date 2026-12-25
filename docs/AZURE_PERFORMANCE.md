@@ -44,4 +44,4 @@ One measured short-video run on the deployed Docker stack. **Not** a statistical
 - Packaging and I/O add wall time beyond pure analysis seconds.
 - Larger or longer videos will take longer and use more disk under `jobs_data`.
 
-For local Apple Silicon profiling (separate machine, not Azure), see [performance_baseline.md](performance_baseline.md).
+For local Apple Silicon profiling (separate machine, not Azure), see [performance_baseline.md](research/performance_baseline.md).
