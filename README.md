@@ -1,7 +1,7 @@
 # RoadVision
 
 [![Tests](https://github.com/amedeone03/roadvision/actions/workflows/tests.yml/badge.svg)](https://github.com/amedeone03/roadvision/actions/workflows/tests.yml)
-[![Version](https://img.shields.io/github/v/tag/amedeone03/roadvision?label=version&sort=semver)](https://github.com/amedeone03/roadvision/releases/tag/v2.0.0)
+[![Version](https://img.shields.io/github/v/tag/amedeone03/roadvision?label=version&sort=semver)](https://github.com/amedeone03/roadvision/releases/tag/v2.1.0)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
 RoadVision is a computer vision pipeline for dashcam video, with the engineering to run and measure it. It detects and tracks road users, relates them to the ego lane, and records when a vehicle appears to grow in the image. It runs from the command line or as a containerized web app with a background worker.
