@@ -2,7 +2,6 @@
 from pathlib import Path
 
 import cv2
-import numpy as np
 from ultralytics import YOLO
 
 from src.lanes.lane_detector import detect_lane

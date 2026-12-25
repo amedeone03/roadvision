@@ -17,7 +17,7 @@ from fastapi import Depends, HTTPException, Request, Response
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from backend import settings
-from backend.db import connect, init_db, utc_now
+from backend.db import connect, init_db
 from backend.logging_config import get_logger
 
 logger = get_logger("roadvision.auth")

@@ -23,7 +23,6 @@ from pathlib import Path
 from backend import settings
 from backend.db import connect, get_job, init_db
 from backend.logging_config import configure_logging, get_logger
-from backend.uploads import STORED_FILENAME
 
 logger = get_logger("roadvision.cleanup")
 

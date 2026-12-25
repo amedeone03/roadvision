@@ -17,7 +17,7 @@ delete incomplete playback files, and mark the job failed.
 
 On SIGTERM or SIGINT the worker stops its active subprocess, marks the job
 failed, and only then releases the lock. Subprocess output is kept in worker.log
-in the job folder; the API does not serve that file.
+and stage durations in timings.json, both in the job folder; the API serves neither.
 
 There is no automatic retry of expensive inference; failed jobs stay failed until
 the user retries packaging. A claimed job that already lists all four analysis
@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import atexit
 import fcntl
+import json
 import os
 import signal
 import subprocess
@@ -50,10 +51,12 @@ from backend.db import (
 from backend.logging_config import configure_logging, get_logger
 from backend.uploads import STORED_FILENAME
 from backend.video_packaging import PackagingError, package_for_browser
+from backend.worker_health import HEARTBEAT_SECONDS, heartbeat_path
 
 logger = get_logger("roadvision.worker")
 
 WORKER_LOG = "worker.log"
+TIMINGS_FILE = "timings.json"
 SHUTDOWN_ERROR = "worker stopped before completion"
 STOP_CHECK_SECONDS = 0.2
 # Short, because runuser in the container kills the worker 2 seconds after SIGTERM.
@@ -62,6 +65,7 @@ SHUTDOWN_GRACE_SECONDS = 1.0
 _lock_held = False
 _lock_fd: int | None = None
 _stop_requested = False
+_last_heartbeat: float | None = None
 
 
 class WorkerShutdown(Exception):
@@ -154,6 +158,20 @@ def release_worker_lock(lock_path: Path | None = None) -> None:
             pass
 
 
+def beat() -> None:
+    """Tell the health check that the worker loop is alive."""
+
+    global _last_heartbeat
+    now = time.monotonic()
+    if _last_heartbeat is not None and now - _last_heartbeat < HEARTBEAT_SECONDS:
+        return
+    _last_heartbeat = now
+    try:
+        heartbeat_path().touch()
+    except OSError as exc:
+        logger.warning("could not update the heartbeat: %s", exc)
+
+
 def sanitize_error(message: str, *, limit: int = 500) -> str:
     text = " ".join(str(message).split())
     if len(text) > limit:
@@ -226,6 +244,7 @@ def _communicate(process: subprocess.Popen, command: list[str], timeout: float) 
 
     deadline = time.monotonic() + timeout
     while True:
+        beat()
         remaining = max(0.0, deadline - time.monotonic())
         try:
             return process.communicate(timeout=min(STOP_CHECK_SECONDS, remaining))
@@ -265,6 +284,18 @@ def _append_log(output_dir: Path, message: str) -> None:
             log.write(f"\n[worker] {message}\n")
     except OSError as exc:
         logger.warning("could not write %s: %s", WORKER_LOG, exc)
+
+
+def _record_timings(output_dir: Path, **values: float) -> None:
+    """Merge values into timings.json. A failure here never fails the job."""
+
+    path = output_dir / TIMINGS_FILE
+    try:
+        timings = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        timings.update({name: round(value, 6) for name, value in values.items()})
+        path.write_text(json.dumps(timings, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except (OSError, ValueError, AttributeError) as exc:
+        logger.warning("could not write %s: %s", TIMINGS_FILE, exc)
 
 
 def _log_tail(log_path: Path, *, limit: int = 4000) -> str:
@@ -315,6 +346,7 @@ def run_roadvision(input_path: Path, output_dir: Path) -> None:
 
 
 def process_claimed_job(connection, job: dict) -> dict:
+    claimed_at = time.time()
     job_id = job["job_id"]
     video_id = job["video_id"]
     input_path = settings.UPLOAD_ROOT / video_id / STORED_FILENAME
@@ -331,6 +363,7 @@ def process_claimed_job(connection, job: dict) -> dict:
         logger.error("processing failed job_id=%s reason=missing_upload", job_id)
         return mark_failed(connection, job_id, error=sanitize_error("uploaded video is missing"))
 
+    started = time.perf_counter()
     try:
         run_roadvision(input_path, output_dir)
     except WorkerShutdown:
@@ -340,11 +373,15 @@ def process_claimed_job(connection, job: dict) -> dict:
         logger.error("processing failed job_id=%s reason=%s", job_id, sanitize_error(str(exc)))
         return mark_failed(connection, job_id, error=sanitize_error(str(exc)))
 
+    seconds = time.perf_counter() - started
+    logger.info("stage finished job_id=%s stage=analysis seconds=%.3f", job_id, seconds)
+    _record_timings(output_dir, claimed_at=claimed_at, analysis_seconds=seconds)
     return _package_job(connection, job_id, output_dir)
 
 
 def _package_job(connection, job_id: str, output_dir: Path) -> dict:
     analysis_artifacts = list_present_artifacts(output_dir)
+    started = time.perf_counter()
     try:
         package_for_browser(output_dir)
     except WorkerShutdown:
@@ -379,6 +416,9 @@ def _package_job(connection, job_id: str, output_dir: Path) -> dict:
             artifacts=analysis_artifacts,
         )
 
+    seconds = time.perf_counter() - started
+    logger.info("stage finished job_id=%s stage=packaging seconds=%.3f", job_id, seconds)
+    _record_timings(output_dir, packaging_seconds=seconds)
     completed = mark_completed(connection, job_id, artifacts=list(COMPLETED_ARTIFACTS))
     logger.info("processing completed job_id=%s artifacts=%s", job_id, ",".join(COMPLETED_ARTIFACTS))
     return completed
@@ -413,6 +453,7 @@ def _request_stop(_signum, _frame) -> None:
 def _idle(seconds: float) -> None:
     deadline = time.monotonic() + seconds
     while not _stop_requested and (remaining := deadline - time.monotonic()) > 0:
+        beat()
         time.sleep(min(STOP_CHECK_SECONDS, remaining))
 
 
@@ -432,10 +473,12 @@ def run_forever() -> None:
             recover_after_crash(connection)
             logger.info("RoadVision worker ready")
             while not _stop_requested:
+                beat()
                 if poll_once(connection) is None:
                     _idle(settings.WORKER_POLL_SECONDS)
         logger.info("worker stopped")
     finally:
+        heartbeat_path().unlink(missing_ok=True)
         release_worker_lock()
 
 

@@ -11,9 +11,8 @@ from fastapi.testclient import TestClient
 
 from backend import settings
 from backend.auth import AuthConfigurationError, hash_password, validate_auth_configuration
-from backend.db import connect, init_db, insert_job
+from backend.db import connect, init_db
 from backend.main import app
-from backend.uploads import STORED_FILENAME
 from tests.auth_helpers import csrf_headers, login_client
 from tests.conftest import TEST_ADMIN_PASSWORD, TEST_ADMIN_USERNAME
 
