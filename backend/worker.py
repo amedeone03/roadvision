@@ -50,7 +50,7 @@ from backend.db import (
 )
 from backend.logging_config import configure_logging, get_logger
 from backend.uploads import STORED_FILENAME
-from backend.video_packaging import PackagingError, package_for_browser
+from backend.video_packaging import PackagingError, can_encode_h264, package_for_browser
 from backend.worker_health import HEARTBEAT_SECONDS, heartbeat_path
 
 logger = get_logger("roadvision.worker")
@@ -194,6 +194,10 @@ def build_roadvision_command(input_path: Path, output_dir: Path) -> list[str]:
     ]
     if settings.WORKER_DEVICE:
         command.extend(["--device", settings.WORKER_DEVICE])
+    # Encode once, in the format browsers play. Without a working FFmpeg the
+    # analysis still finishes as mp4v, and packaging can be retried later.
+    if can_encode_h264():
+        command.extend(["--video-codec", "h264"])
     return command
 
 
