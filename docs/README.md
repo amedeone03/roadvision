@@ -23,6 +23,7 @@
 
 - [Development history](development_history.md) summarizes each phase.
 - [Technical assessment and v2.1 roadmap](V2.1_ROADMAP.md) lists the findings and the current milestones.
+- [v2.1.0 release notes](GITHUB_RELEASE_v2.1.0.md)
 - [v2.0.0 release notes](GITHUB_RELEASE_v2.0.0.md)
 
 ### Research notes

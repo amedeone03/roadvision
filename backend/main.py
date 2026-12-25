@@ -62,7 +62,7 @@ _openapi_url = "/openapi.json" if settings.ENABLE_DOCS else None
 
 app = FastAPI(
     title="RoadVision API",
-    version="0.1.0",
+    version="2.1.0",
     lifespan=lifespan,
     docs_url=_docs_url,
     redoc_url=_redoc_url,
