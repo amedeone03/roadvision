@@ -255,8 +255,17 @@ class VideoConfig:
 @dataclass(frozen=True, slots=True)
 class DetectorConfig:
     model_path: str = _opt(
-        "yolo11n.pt",
-        "scripts/run_integrated_video.py MODEL_PATH",
+        "yolo11s.pt",
+        "evaluation/argoverse_hd.md, larger inputs and bigger models. "
+        "scripts/run_integrated_video.py used yolo11n.pt.",
+    )
+    image_size: int = _opt(
+        960,
+        "evaluation/argoverse_hd.md, larger inputs and bigger models. "
+        "Longer side of the model input, in pixels. "
+        "scripts/run_integrated_video.py used the 640 stored in the "
+        "model file. The onnx-coreml "
+        "backend ignores it: its input size is fixed in the file.",
     )
     device: str = _opt(
         "mps",
@@ -645,6 +654,10 @@ def _build(data: dict[str, Any]) -> RoadVisionConfig:
                 detector["model_path"],
                 "detector.model_path",
             ),
+            image_size=_as_int(
+                detector["image_size"],
+                "detector.image_size",
+            ),
             device=_as_str(detector["device"], "detector.device"),
             confidence=_as_float(
                 detector["confidence"],
@@ -879,6 +892,11 @@ def _validate(config: RoadVisionConfig) -> None:
     ):
         raise ConfigError(
             "detector.confidence must be finite and in [0, 1]"
+        )
+
+    if config.detector.image_size < 32 or config.detector.image_size % 32:
+        raise ConfigError(
+            "detector.image_size must be a positive multiple of 32"
         )
 
     if not config.detector.classes:

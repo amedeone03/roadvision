@@ -27,7 +27,7 @@ Create `.env` as described in the [README](../README.md#web-app). The backend re
    python -m backend.worker
    ```
 
-   `.env.example` sets `ROADVISION_WORKER_DEVICE=cpu`. Change it to `mps` to use an Apple GPU.
+   `.env.example` sets `ROADVISION_WORKER_DEVICE=cpu`. Change it to `mps` to use an Apple GPU. `ROADVISION_DETECTOR=nano-640` selects the faster model that finds fewer objects.
 
 3. Start the interface in a third terminal, then open <http://localhost:5173>.
 

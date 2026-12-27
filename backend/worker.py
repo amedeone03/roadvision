@@ -182,6 +182,7 @@ def sanitize_error(message: str, *, limit: int = 500) -> str:
 
 
 def build_roadvision_command(input_path: Path, output_dir: Path) -> list[str]:
+    model, image_size = settings.DETECTORS[settings.DETECTOR]
     command = [
         sys.executable,
         "-m",
@@ -191,6 +192,10 @@ def build_roadvision_command(input_path: Path, output_dir: Path) -> list[str]:
         str(input_path),
         "--output",
         str(output_dir),
+        "--model",
+        model,
+        "--image-size",
+        str(image_size),
     ]
     if settings.WORKER_DEVICE:
         command.extend(["--device", settings.WORKER_DEVICE])

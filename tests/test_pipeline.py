@@ -518,6 +518,7 @@ def test_each_run_constructs_a_new_model(tmp_path, monkeypatch):
         assert kwargs["persist"] is True
         assert kwargs["device"] == "cpu"
         assert kwargs["conf"] == 0.25
+        assert kwargs["imgsz"] == 960
         assert kwargs["classes"] == [0, 1, 2, 3, 5, 7]
         assert kwargs["verbose"] is False
         assert str(kwargs["tracker"]).endswith("bytetrack_threshold.yaml")

@@ -290,14 +290,14 @@ def test_stop_during_inference(client: Client, stack: Stack, clip: Path) -> None
 
 
 def test_corrupt_model(stack: Stack) -> None:
-    status = stack.in_new_worker("sh", "-c", "echo corrupt > /models/yolo11n.pt")
+    status = stack.in_new_worker("sh", "-c", "echo corrupt > /models/yolo11s.pt")
     check(status == 0, "could not corrupt the model file")
     stack.start_worker(ffmpeg="false")
     deadline = time.monotonic() + 120
     while "RoadVision worker ready" not in stack.output("logs", "--no-color", "worker"):
         check(time.monotonic() < deadline, "the worker did not recover from a corrupt model")
         time.sleep(1)
-    stack.in_worker("test", "-f", "/models/yolo11n.pt.rejected")
+    stack.in_worker("test", "-f", "/models/yolo11s.pt.rejected")
     print("worker rejected the corrupt model and downloaded a valid one")
 
 

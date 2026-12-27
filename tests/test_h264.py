@@ -150,6 +150,21 @@ def test_worker_asks_for_h264_only_when_ffmpeg_works(tmp_path, monkeypatch, avai
     assert ("--video-codec" in command) is available
 
 
+@pytest.mark.parametrize(("detector", "model", "size"), [
+    ("small-960", "yolo11s.pt", "960"), ("nano-640", "yolo11n.pt", "640"),
+])
+def test_worker_passes_the_selected_detector(tmp_path, monkeypatch, detector, model, size):
+    monkeypatch.setattr(worker.settings, "DETECTOR", detector)
+    command = worker.build_roadvision_command(tmp_path / "in.mp4", tmp_path / "out")
+    assert command[command.index("--model") + 1] == model
+    assert command[command.index("--image-size") + 1] == size
+
+
+def test_the_default_detector_is_the_pipeline_default():
+    detector = RoadVisionConfig().detector
+    assert video_packaging.settings.DETECTORS["small-960"] == (detector.model_path, detector.image_size)
+
+
 @needs_ffmpeg
 def test_a_broken_ffmpeg_is_noticed_before_the_analysis(monkeypatch):
     assert video_packaging.can_encode_h264() is True

@@ -1,0 +1,1190 @@
+{
+  "schema_version": "1",
+  "label": "Apple M4, larger inputs and bigger models",
+  "started_at": "2026-12-27T20:45:56+00:00",
+  "finished_at": "2026-12-27T21:09:07+00:00",
+  "planned_runs": 5,
+  "cooldown_seconds": 15,
+  "min_idle_percent": 85,
+  "code": {
+    "commit": "cb8668811eb2594804269859e5a6a9a3ec25a1cd",
+    "uncommitted_changes": false
+  },
+  "machine": {
+    "chip": "Apple M4",
+    "logical_cpus": 10,
+    "memory_gib": 16.0,
+    "system": "macOS-27.2.1-arm64-arm-64bit",
+    "ffmpeg": "9.1"
+  },
+  "videos": {
+    "public-clip": {
+      "description": "600 frames cut from a CC0 dashcam video, see docs/BENCHMARK.md",
+      "sha256": "593112c7b7d71d7123ef878508afddd2a308a4e59ddd404fb1bdd162b841771b",
+      "bytes": 31665431,
+      "width": 1920,
+      "height": 1080,
+      "fps": 24.0,
+      "container_frames": 600
+    }
+  },
+  "configurations": [
+    {
+      "name": "cpu-n-640",
+      "kind": "pipeline",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11n.pt",
+        "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.0.0.93",
+        "numpy": "2.5.4"
+      }
+    },
+    {
+      "name": "cpu-n-960",
+      "kind": "pipeline",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11n-960.pt",
+        "sha256": "01695d3869d48d2384380a3a4b34590dd43bd998d6aa572da6af8243b47d4630"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.0.0.93",
+        "numpy": "2.5.4"
+      }
+    },
+    {
+      "name": "cpu-n-1280",
+      "kind": "pipeline",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11n-1280.pt",
+        "sha256": "132961018d02f213e83df60cb3463a8d85aef93d74003e775cf7409f44fdae9a"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.0.0.93",
+        "numpy": "2.5.4"
+      }
+    },
+    {
+      "name": "cpu-s-960",
+      "kind": "pipeline",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11s-960.pt",
+        "sha256": "7abab5182849e6bb7ec51a9c79fba8e054c709bebaab361e6a3609d5da29a237"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.0.0.93",
+        "numpy": "2.5.4"
+      }
+    },
+    {
+      "name": "cpu-m-640",
+      "kind": "pipeline",
+      "video": "public-clip",
+      "device": "cpu",
+      "backend": "pytorch",
+      "confidence": 0.25,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "model": {
+        "file": "yolo11m-640.pt",
+        "sha256": "014b57e6f033f575bbb8d169d6d60950c9913ca75a40a500d8022a7f9a3ea363"
+      },
+      "tracker": {
+        "file": "bytetrack_threshold.yaml",
+        "sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+      },
+      "software": {
+        "python": "3.12.16",
+        "torch": "2.15.0",
+        "ultralytics": "8.4.193",
+        "opencv-python": "5.0.0.93",
+        "numpy": "2.5.4"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "configuration": "cpu-n-640",
+      "repetition": 1,
+      "started_at": "2026-12-27T20:45:56+00:00",
+      "conditions": {
+        "idle_cpu_percent": 94.37,
+        "power": "Battery Power",
+        "load_1m": 1.79
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 21.262,
+        "startup_seconds": 1.4189,
+        "steady_seconds": 19.8431,
+        "steady_fps": 30.1868,
+        "pipeline_fps": 28.7452,
+        "frame_median_ms": 32.9281,
+        "frame_p95_ms": 36.1173
+      },
+      "stage_mean_ms": {
+        "annotation": 0.789081,
+        "csv_write": 0.03071,
+        "decode": 0.597042,
+        "frame_total": 33.127041,
+        "inference_tracking": 18.030632,
+        "lane_association": 0.003781,
+        "lane_detection": 8.04876,
+        "lane_temporal": 0.005812,
+        "motion_event": 0.049152,
+        "other": 0.015311,
+        "video_write": 5.556759
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 836,
+        "episodes": 2,
+        "observations_sha256": "6e5f7ee014b2024e039c0b8fa29f45db65a9be74fecb75bc03c1ec330b29e837",
+        "events_sha256": "7a30c12500d03d217d54bce5257b842e9117583a55d8f5f0053ccf45717c976d"
+      }
+    },
+    {
+      "configuration": "cpu-n-960",
+      "repetition": 1,
+      "started_at": "2026-12-27T20:46:34+00:00",
+      "conditions": {
+        "idle_cpu_percent": 94.14,
+        "power": "Battery Power",
+        "load_1m": 1.9
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 30.8655,
+        "startup_seconds": 1.4194,
+        "steady_seconds": 29.4461,
+        "steady_fps": 20.3422,
+        "pipeline_fps": 19.6859,
+        "frame_median_ms": 49.0244,
+        "frame_p95_ms": 52.1796
+      },
+      "stage_mean_ms": {
+        "annotation": 0.81026,
+        "csv_write": 0.038938,
+        "decode": 0.611513,
+        "frame_total": 49.15882,
+        "inference_tracking": 33.820837,
+        "lane_association": 0.004353,
+        "lane_detection": 8.154193,
+        "lane_temporal": 0.005906,
+        "motion_event": 0.060758,
+        "other": 0.017402,
+        "video_write": 5.63466
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1093,
+        "episodes": 2,
+        "observations_sha256": "6543706cb9bb3b3f2aaf914dda859276177a07f1c5c4f1cbca05b69e10c5beb0",
+        "events_sha256": "9a2cc3862650e3e8268d90f311e145ae1bf1828ca7f6f741d11a9ae8c8dc3e37"
+      }
+    },
+    {
+      "configuration": "cpu-n-1280",
+      "repetition": 1,
+      "started_at": "2026-12-27T20:47:21+00:00",
+      "conditions": {
+        "idle_cpu_percent": 94.19,
+        "power": "Battery Power",
+        "load_1m": 2.64
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 46.1832,
+        "startup_seconds": 1.4658,
+        "steady_seconds": 44.7173,
+        "steady_fps": 13.3953,
+        "pipeline_fps": 13.1074,
+        "frame_median_ms": 74.3656,
+        "frame_p95_ms": 77.857
+      },
+      "stage_mean_ms": {
+        "annotation": 0.795298,
+        "csv_write": 0.041084,
+        "decode": 0.610817,
+        "frame_total": 74.653316,
+        "inference_tracking": 59.220804,
+        "lane_association": 0.004345,
+        "lane_detection": 8.270475,
+        "lane_temporal": 0.006089,
+        "motion_event": 0.064886,
+        "other": 0.017596,
+        "video_write": 5.62192
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1069,
+        "episodes": 2,
+        "observations_sha256": "6724d855351cc87b289ab2f5f5e62cc1b8e5c46bfafc9b5bcd88672fd95c803f",
+        "events_sha256": "e6746bdf919660eaddac982765bb4af7e5bc2af813f8c8fba44b2d223ab75d4f"
+      }
+    },
+    {
+      "configuration": "cpu-s-960",
+      "repetition": 1,
+      "started_at": "2026-12-27T20:48:23+00:00",
+      "conditions": {
+        "idle_cpu_percent": 93.97,
+        "power": "Battery Power",
+        "load_1m": 3.32
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 49.3514,
+        "startup_seconds": 1.471,
+        "steady_seconds": 47.8804,
+        "steady_fps": 12.5103,
+        "pipeline_fps": 12.2569,
+        "frame_median_ms": 79.7762,
+        "frame_p95_ms": 82.7336
+      },
+      "stage_mean_ms": {
+        "annotation": 0.826839,
+        "csv_write": 0.047426,
+        "decode": 0.612957,
+        "frame_total": 79.93397,
+        "inference_tracking": 64.469954,
+        "lane_association": 0.005104,
+        "lane_detection": 8.239586,
+        "lane_temporal": 0.006056,
+        "motion_event": 0.073215,
+        "other": 0.018569,
+        "video_write": 5.634264
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1349,
+        "episodes": 3,
+        "observations_sha256": "d4c5e8322627694d4cbd21baac4760ee804a670da253db8da745928600be24f7",
+        "events_sha256": "ab37ef34b73d93c0955ba5e59970b34cfa7914875073b998de32ed46cd466506"
+      }
+    },
+    {
+      "configuration": "cpu-m-640",
+      "repetition": 1,
+      "started_at": "2026-12-27T20:49:29+00:00",
+      "conditions": {
+        "idle_cpu_percent": 94.32,
+        "power": "Battery Power",
+        "load_1m": 2.32
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 52.4358,
+        "startup_seconds": 1.4881,
+        "steady_seconds": 50.9477,
+        "steady_fps": 11.7572,
+        "pipeline_fps": 11.5288,
+        "frame_median_ms": 84.8904,
+        "frame_p95_ms": 87.7905
+      },
+      "stage_mean_ms": {
+        "annotation": 0.821571,
+        "csv_write": 0.043123,
+        "decode": 0.608993,
+        "frame_total": 85.054581,
+        "inference_tracking": 69.629534,
+        "lane_association": 0.004877,
+        "lane_detection": 8.210841,
+        "lane_temporal": 0.00608,
+        "motion_event": 0.069817,
+        "other": 0.018271,
+        "video_write": 5.641474
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1225,
+        "episodes": 2,
+        "observations_sha256": "ce0ceb9941762d984c4cc3587cda2c7ae39bcec4a8588bc07db2efde54b90651",
+        "events_sha256": "42600708ddd30d33a2c4ce20b0e40df5fc28bb9a10e1b5f32cc9fae3066a6b48"
+      }
+    },
+    {
+      "configuration": "cpu-n-640",
+      "repetition": 2,
+      "started_at": "2026-12-27T20:50:38+00:00",
+      "conditions": {
+        "idle_cpu_percent": 91.61,
+        "power": "Battery Power",
+        "load_1m": 3.57
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 21.2191,
+        "startup_seconds": 1.4066,
+        "steady_seconds": 19.8125,
+        "steady_fps": 30.2335,
+        "pipeline_fps": 28.8075,
+        "frame_median_ms": 32.8997,
+        "frame_p95_ms": 35.997
+      },
+      "stage_mean_ms": {
+        "annotation": 0.795482,
+        "csv_write": 0.030362,
+        "decode": 0.597914,
+        "frame_total": 33.075913,
+        "inference_tracking": 17.955166,
+        "lane_association": 0.00379,
+        "lane_detection": 8.069205,
+        "lane_temporal": 0.005928,
+        "motion_event": 0.049273,
+        "other": 0.015668,
+        "video_write": 5.553125
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 836,
+        "episodes": 2,
+        "observations_sha256": "6e5f7ee014b2024e039c0b8fa29f45db65a9be74fecb75bc03c1ec330b29e837",
+        "events_sha256": "7a30c12500d03d217d54bce5257b842e9117583a55d8f5f0053ccf45717c976d"
+      }
+    },
+    {
+      "configuration": "cpu-n-960",
+      "repetition": 2,
+      "started_at": "2026-12-27T20:51:15+00:00",
+      "conditions": {
+        "idle_cpu_percent": 93.9,
+        "power": "Battery Power",
+        "load_1m": 4.02
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 30.8953,
+        "startup_seconds": 1.411,
+        "steady_seconds": 29.4843,
+        "steady_fps": 20.3159,
+        "pipeline_fps": 19.6665,
+        "frame_median_ms": 49.0085,
+        "frame_p95_ms": 52.2355
+      },
+      "stage_mean_ms": {
+        "annotation": 0.810308,
+        "csv_write": 0.038589,
+        "decode": 0.610051,
+        "frame_total": 49.222481,
+        "inference_tracking": 33.908106,
+        "lane_association": 0.004294,
+        "lane_detection": 8.14949,
+        "lane_temporal": 0.006034,
+        "motion_event": 0.060512,
+        "other": 0.017253,
+        "video_write": 5.617844
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1093,
+        "episodes": 2,
+        "observations_sha256": "6543706cb9bb3b3f2aaf914dda859276177a07f1c5c4f1cbca05b69e10c5beb0",
+        "events_sha256": "9a2cc3862650e3e8268d90f311e145ae1bf1828ca7f6f741d11a9ae8c8dc3e37"
+      }
+    },
+    {
+      "configuration": "cpu-n-1280",
+      "repetition": 2,
+      "started_at": "2026-12-27T20:52:03+00:00",
+      "conditions": {
+        "idle_cpu_percent": 94.48,
+        "power": "Battery Power",
+        "load_1m": 3.43
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 46.1522,
+        "startup_seconds": 1.4365,
+        "steady_seconds": 44.7157,
+        "steady_fps": 13.3957,
+        "pipeline_fps": 13.1087,
+        "frame_median_ms": 74.2822,
+        "frame_p95_ms": 77.5864
+      },
+      "stage_mean_ms": {
+        "annotation": 0.792568,
+        "csv_write": 0.041845,
+        "decode": 0.61328,
+        "frame_total": 74.650573,
+        "inference_tracking": 59.209111,
+        "lane_association": 0.00433,
+        "lane_detection": 8.283317,
+        "lane_temporal": 0.006152,
+        "motion_event": 0.06493,
+        "other": 0.01845,
+        "video_write": 5.616591
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1069,
+        "episodes": 2,
+        "observations_sha256": "6724d855351cc87b289ab2f5f5e62cc1b8e5c46bfafc9b5bcd88672fd95c803f",
+        "events_sha256": "e6746bdf919660eaddac982765bb4af7e5bc2af813f8c8fba44b2d223ab75d4f"
+      }
+    },
+    {
+      "configuration": "cpu-s-960",
+      "repetition": 2,
+      "started_at": "2026-12-27T20:53:05+00:00",
+      "conditions": {
+        "idle_cpu_percent": 83.42,
+        "power": "Battery Power",
+        "load_1m": 3.5
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 50.4751,
+        "startup_seconds": 1.5839,
+        "steady_seconds": 48.8912,
+        "steady_fps": 12.2517,
+        "pipeline_fps": 12.0024,
+        "frame_median_ms": 80.6145,
+        "frame_p95_ms": 88.8823
+      },
+      "stage_mean_ms": {
+        "annotation": 0.836655,
+        "csv_write": 0.053445,
+        "decode": 0.625517,
+        "frame_total": 81.621426,
+        "inference_tracking": 65.991099,
+        "lane_association": 0.005525,
+        "lane_detection": 8.327632,
+        "lane_temporal": 0.006386,
+        "motion_event": 0.079661,
+        "other": 0.021608,
+        "video_write": 5.673899
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1349,
+        "episodes": 3,
+        "observations_sha256": "d4c5e8322627694d4cbd21baac4760ee804a670da253db8da745928600be24f7",
+        "events_sha256": "ab37ef34b73d93c0955ba5e59970b34cfa7914875073b998de32ed46cd466506"
+      }
+    },
+    {
+      "configuration": "cpu-m-640",
+      "repetition": 2,
+      "started_at": "2026-12-27T20:54:12+00:00",
+      "conditions": {
+        "idle_cpu_percent": 94.6,
+        "power": "Battery Power",
+        "load_1m": 3.31
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 53.791,
+        "startup_seconds": 1.5935,
+        "steady_seconds": 52.1975,
+        "steady_fps": 11.4756,
+        "pipeline_fps": 11.2582,
+        "frame_median_ms": 86.213,
+        "frame_p95_ms": 94.2192
+      },
+      "stage_mean_ms": {
+        "annotation": 0.832645,
+        "csv_write": 0.058842,
+        "decode": 0.621861,
+        "frame_total": 87.141079,
+        "inference_tracking": 71.521176,
+        "lane_association": 0.005465,
+        "lane_detection": 8.308877,
+        "lane_temporal": 0.006318,
+        "motion_event": 0.074168,
+        "other": 0.021605,
+        "video_write": 5.690122
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1225,
+        "episodes": 2,
+        "observations_sha256": "ce0ceb9941762d984c4cc3587cda2c7ae39bcec4a8588bc07db2efde54b90651",
+        "events_sha256": "42600708ddd30d33a2c4ce20b0e40df5fc28bb9a10e1b5f32cc9fae3066a6b48"
+      }
+    },
+    {
+      "configuration": "cpu-n-640",
+      "repetition": 3,
+      "started_at": "2026-12-27T20:55:22+00:00",
+      "conditions": {
+        "idle_cpu_percent": 90.51,
+        "power": "Battery Power",
+        "load_1m": 2.96
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 22.2836,
+        "startup_seconds": 1.5381,
+        "steady_seconds": 20.7455,
+        "steady_fps": 28.8737,
+        "pipeline_fps": 27.5064,
+        "frame_median_ms": 34.0644,
+        "frame_p95_ms": 38.8698
+      },
+      "stage_mean_ms": {
+        "annotation": 0.818833,
+        "csv_write": 0.038028,
+        "decode": 0.62153,
+        "frame_total": 34.633543,
+        "inference_tracking": 19.193246,
+        "lane_association": 0.004246,
+        "lane_detection": 8.248389,
+        "lane_temporal": 0.006455,
+        "motion_event": 0.053601,
+        "other": 0.019738,
+        "video_write": 5.629477
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 836,
+        "episodes": 2,
+        "observations_sha256": "6e5f7ee014b2024e039c0b8fa29f45db65a9be74fecb75bc03c1ec330b29e837",
+        "events_sha256": "7a30c12500d03d217d54bce5257b842e9117583a55d8f5f0053ccf45717c976d"
+      }
+    },
+    {
+      "configuration": "cpu-n-960",
+      "repetition": 3,
+      "started_at": "2026-12-27T20:56:01+00:00",
+      "conditions": {
+        "idle_cpu_percent": 86.95,
+        "power": "Battery Power",
+        "load_1m": 2.59
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 32.4433,
+        "startup_seconds": 1.4597,
+        "steady_seconds": 30.9836,
+        "steady_fps": 19.3328,
+        "pipeline_fps": 18.7223,
+        "frame_median_ms": 50.369,
+        "frame_p95_ms": 58.8225
+      },
+      "stage_mean_ms": {
+        "annotation": 0.827694,
+        "csv_write": 0.045327,
+        "decode": 0.638568,
+        "frame_total": 51.725565,
+        "inference_tracking": 36.077979,
+        "lane_association": 0.004705,
+        "lane_detection": 8.316145,
+        "lane_temporal": 0.006399,
+        "motion_event": 0.065106,
+        "other": 0.021129,
+        "video_write": 5.722515
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1093,
+        "episodes": 2,
+        "observations_sha256": "6543706cb9bb3b3f2aaf914dda859276177a07f1c5c4f1cbca05b69e10c5beb0",
+        "events_sha256": "9a2cc3862650e3e8268d90f311e145ae1bf1828ca7f6f741d11a9ae8c8dc3e37"
+      }
+    },
+    {
+      "configuration": "cpu-n-1280",
+      "repetition": 3,
+      "started_at": "2026-12-27T20:56:50+00:00",
+      "conditions": {
+        "idle_cpu_percent": 83.0,
+        "power": "Battery Power",
+        "load_1m": 3.21
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 47.1635,
+        "startup_seconds": 1.5003,
+        "steady_seconds": 45.6633,
+        "steady_fps": 13.1178,
+        "pipeline_fps": 12.8386,
+        "frame_median_ms": 75.414,
+        "frame_p95_ms": 80.6705
+      },
+      "stage_mean_ms": {
+        "annotation": 0.802435,
+        "csv_write": 0.044269,
+        "decode": 0.616026,
+        "frame_total": 76.232489,
+        "inference_tracking": 60.711644,
+        "lane_association": 0.004603,
+        "lane_detection": 8.307536,
+        "lane_temporal": 0.006237,
+        "motion_event": 0.068691,
+        "other": 0.018756,
+        "video_write": 5.652293
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1069,
+        "episodes": 2,
+        "observations_sha256": "6724d855351cc87b289ab2f5f5e62cc1b8e5c46bfafc9b5bcd88672fd95c803f",
+        "events_sha256": "e6746bdf919660eaddac982765bb4af7e5bc2af813f8c8fba44b2d223ab75d4f"
+      }
+    },
+    {
+      "configuration": "cpu-s-960",
+      "repetition": 3,
+      "started_at": "2026-12-27T20:57:53+00:00",
+      "conditions": {
+        "idle_cpu_percent": 84.37,
+        "power": "Battery Power",
+        "load_1m": 3.52
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 49.4957,
+        "startup_seconds": 1.551,
+        "steady_seconds": 47.9447,
+        "steady_fps": 12.4936,
+        "pipeline_fps": 12.2306,
+        "frame_median_ms": 79.7895,
+        "frame_p95_ms": 83.0969
+      },
+      "stage_mean_ms": {
+        "annotation": 0.825874,
+        "csv_write": 0.047849,
+        "decode": 0.612952,
+        "frame_total": 80.041249,
+        "inference_tracking": 64.547853,
+        "lane_association": 0.005097,
+        "lane_detection": 8.265363,
+        "lane_temporal": 0.006006,
+        "motion_event": 0.077758,
+        "other": 0.018774,
+        "video_write": 5.633722
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1349,
+        "episodes": 3,
+        "observations_sha256": "d4c5e8322627694d4cbd21baac4760ee804a670da253db8da745928600be24f7",
+        "events_sha256": "ab37ef34b73d93c0955ba5e59970b34cfa7914875073b998de32ed46cd466506"
+      }
+    },
+    {
+      "configuration": "cpu-m-640",
+      "repetition": 3,
+      "started_at": "2026-12-27T20:58:59+00:00",
+      "conditions": {
+        "idle_cpu_percent": 93.1,
+        "power": "Battery Power",
+        "load_1m": 3.65
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 52.4792,
+        "startup_seconds": 1.5047,
+        "steady_seconds": 50.9745,
+        "steady_fps": 11.751,
+        "pipeline_fps": 11.5198,
+        "frame_median_ms": 84.8276,
+        "frame_p95_ms": 88.4729
+      },
+      "stage_mean_ms": {
+        "annotation": 0.822051,
+        "csv_write": 0.043707,
+        "decode": 0.615248,
+        "frame_total": 85.099312,
+        "inference_tracking": 69.622228,
+        "lane_association": 0.004857,
+        "lane_detection": 8.247505,
+        "lane_temporal": 0.005949,
+        "motion_event": 0.069913,
+        "other": 0.018179,
+        "video_write": 5.649674
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1225,
+        "episodes": 2,
+        "observations_sha256": "ce0ceb9941762d984c4cc3587cda2c7ae39bcec4a8588bc07db2efde54b90651",
+        "events_sha256": "42600708ddd30d33a2c4ce20b0e40df5fc28bb9a10e1b5f32cc9fae3066a6b48"
+      }
+    },
+    {
+      "configuration": "cpu-n-640",
+      "repetition": 4,
+      "started_at": "2026-12-27T21:00:08+00:00",
+      "conditions": {
+        "idle_cpu_percent": 97.69,
+        "power": "Battery Power",
+        "load_1m": 3.38
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 20.8248,
+        "startup_seconds": 1.3952,
+        "steady_seconds": 19.4296,
+        "steady_fps": 30.8292,
+        "pipeline_fps": 29.346,
+        "frame_median_ms": 32.3467,
+        "frame_p95_ms": 35.467
+      },
+      "stage_mean_ms": {
+        "annotation": 0.778139,
+        "csv_write": 0.030489,
+        "decode": 0.609189,
+        "frame_total": 32.43677,
+        "inference_tracking": 17.445932,
+        "lane_association": 0.003789,
+        "lane_detection": 7.978324,
+        "lane_temporal": 0.005866,
+        "motion_event": 0.049242,
+        "other": 0.015174,
+        "video_write": 5.520627
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 836,
+        "episodes": 2,
+        "observations_sha256": "6e5f7ee014b2024e039c0b8fa29f45db65a9be74fecb75bc03c1ec330b29e837",
+        "events_sha256": "7a30c12500d03d217d54bce5257b842e9117583a55d8f5f0053ccf45717c976d"
+      }
+    },
+    {
+      "configuration": "cpu-n-960",
+      "repetition": 4,
+      "started_at": "2026-12-27T21:00:45+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.9,
+        "power": "Battery Power",
+        "load_1m": 3.2
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 30.1007,
+        "startup_seconds": 1.3925,
+        "steady_seconds": 28.7082,
+        "steady_fps": 20.8651,
+        "pipeline_fps": 20.1864,
+        "frame_median_ms": 47.7767,
+        "frame_p95_ms": 50.7961
+      },
+      "stage_mean_ms": {
+        "annotation": 0.798632,
+        "csv_write": 0.039478,
+        "decode": 0.618416,
+        "frame_total": 47.926852,
+        "inference_tracking": 32.711431,
+        "lane_association": 0.004264,
+        "lane_detection": 8.081258,
+        "lane_temporal": 0.005992,
+        "motion_event": 0.060053,
+        "other": 0.017221,
+        "video_write": 5.590106
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1093,
+        "episodes": 2,
+        "observations_sha256": "6543706cb9bb3b3f2aaf914dda859276177a07f1c5c4f1cbca05b69e10c5beb0",
+        "events_sha256": "9a2cc3862650e3e8268d90f311e145ae1bf1828ca7f6f741d11a9ae8c8dc3e37"
+      }
+    },
+    {
+      "configuration": "cpu-n-1280",
+      "repetition": 4,
+      "started_at": "2026-12-27T21:01:32+00:00",
+      "conditions": {
+        "idle_cpu_percent": 93.69,
+        "power": "Battery Power",
+        "load_1m": 2.79
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 44.7333,
+        "startup_seconds": 1.4217,
+        "steady_seconds": 43.3115,
+        "steady_fps": 13.83,
+        "pipeline_fps": 13.5261,
+        "frame_median_ms": 72.1538,
+        "frame_p95_ms": 75.186
+      },
+      "stage_mean_ms": {
+        "annotation": 0.777939,
+        "csv_write": 0.041492,
+        "decode": 0.620054,
+        "frame_total": 72.306377,
+        "inference_tracking": 57.034838,
+        "lane_association": 0.004207,
+        "lane_detection": 8.156483,
+        "lane_temporal": 0.006018,
+        "motion_event": 0.064045,
+        "other": 0.017715,
+        "video_write": 5.583586
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1069,
+        "episodes": 2,
+        "observations_sha256": "6724d855351cc87b289ab2f5f5e62cc1b8e5c46bfafc9b5bcd88672fd95c803f",
+        "events_sha256": "e6746bdf919660eaddac982765bb4af7e5bc2af813f8c8fba44b2d223ab75d4f"
+      }
+    },
+    {
+      "configuration": "cpu-s-960",
+      "repetition": 4,
+      "started_at": "2026-12-27T21:02:33+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.79,
+        "power": "Battery Power",
+        "load_1m": 3.42
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 48.2762,
+        "startup_seconds": 1.4346,
+        "steady_seconds": 46.8415,
+        "steady_fps": 12.7878,
+        "pipeline_fps": 12.526,
+        "frame_median_ms": 77.8868,
+        "frame_p95_ms": 81.2198
+      },
+      "stage_mean_ms": {
+        "annotation": 0.816126,
+        "csv_write": 0.048415,
+        "decode": 0.624009,
+        "frame_total": 78.199519,
+        "inference_tracking": 62.824078,
+        "lane_association": 0.005026,
+        "lane_detection": 8.186774,
+        "lane_temporal": 0.00601,
+        "motion_event": 0.07434,
+        "other": 0.018481,
+        "video_write": 5.59626
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1349,
+        "episodes": 3,
+        "observations_sha256": "d4c5e8322627694d4cbd21baac4760ee804a670da253db8da745928600be24f7",
+        "events_sha256": "ab37ef34b73d93c0955ba5e59970b34cfa7914875073b998de32ed46cd466506"
+      }
+    },
+    {
+      "configuration": "cpu-m-640",
+      "repetition": 4,
+      "started_at": "2026-12-27T21:03:37+00:00",
+      "conditions": {
+        "idle_cpu_percent": 96.3,
+        "power": "Battery Power",
+        "load_1m": 3.22
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 51.3513,
+        "startup_seconds": 1.4602,
+        "steady_seconds": 49.8911,
+        "steady_fps": 12.0062,
+        "pipeline_fps": 11.7709,
+        "frame_median_ms": 83.2053,
+        "frame_p95_ms": 86.0234
+      },
+      "stage_mean_ms": {
+        "annotation": 0.804682,
+        "csv_write": 0.043474,
+        "decode": 0.621711,
+        "frame_total": 83.290615,
+        "inference_tracking": 67.926082,
+        "lane_association": 0.004762,
+        "lane_detection": 8.179119,
+        "lane_temporal": 0.005892,
+        "motion_event": 0.068178,
+        "other": 0.0177,
+        "video_write": 5.619016
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1225,
+        "episodes": 2,
+        "observations_sha256": "ce0ceb9941762d984c4cc3587cda2c7ae39bcec4a8588bc07db2efde54b90651",
+        "events_sha256": "42600708ddd30d33a2c4ce20b0e40df5fc28bb9a10e1b5f32cc9fae3066a6b48"
+      }
+    },
+    {
+      "configuration": "cpu-n-640",
+      "repetition": 5,
+      "started_at": "2026-12-27T21:04:45+00:00",
+      "conditions": {
+        "idle_cpu_percent": 99.7,
+        "power": "Battery Power",
+        "load_1m": 3.23
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 20.8308,
+        "startup_seconds": 1.3792,
+        "steady_seconds": 19.4516,
+        "steady_fps": 30.7944,
+        "pipeline_fps": 29.3338,
+        "frame_median_ms": 32.351,
+        "frame_p95_ms": 35.3498
+      },
+      "stage_mean_ms": {
+        "annotation": 0.776815,
+        "csv_write": 0.0308,
+        "decode": 0.608865,
+        "frame_total": 32.473439,
+        "inference_tracking": 17.487067,
+        "lane_association": 0.003825,
+        "lane_detection": 7.974911,
+        "lane_temporal": 0.005831,
+        "motion_event": 0.048605,
+        "other": 0.015431,
+        "video_write": 5.521289
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 836,
+        "episodes": 2,
+        "observations_sha256": "6e5f7ee014b2024e039c0b8fa29f45db65a9be74fecb75bc03c1ec330b29e837",
+        "events_sha256": "7a30c12500d03d217d54bce5257b842e9117583a55d8f5f0053ccf45717c976d"
+      }
+    },
+    {
+      "configuration": "cpu-n-960",
+      "repetition": 5,
+      "started_at": "2026-12-27T21:05:22+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.81,
+        "power": "Battery Power",
+        "load_1m": 2.99
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 30.0093,
+        "startup_seconds": 1.3867,
+        "steady_seconds": 28.6225,
+        "steady_fps": 20.9276,
+        "pipeline_fps": 20.2483,
+        "frame_median_ms": 47.704,
+        "frame_p95_ms": 50.6919
+      },
+      "stage_mean_ms": {
+        "annotation": 0.796925,
+        "csv_write": 0.039015,
+        "decode": 0.621232,
+        "frame_total": 47.783866,
+        "inference_tracking": 32.573442,
+        "lane_association": 0.004292,
+        "lane_detection": 8.072435,
+        "lane_temporal": 0.005881,
+        "motion_event": 0.060431,
+        "other": 0.016667,
+        "video_write": 5.593543
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1093,
+        "episodes": 2,
+        "observations_sha256": "6543706cb9bb3b3f2aaf914dda859276177a07f1c5c4f1cbca05b69e10c5beb0",
+        "events_sha256": "9a2cc3862650e3e8268d90f311e145ae1bf1828ca7f6f741d11a9ae8c8dc3e37"
+      }
+    },
+    {
+      "configuration": "cpu-n-1280",
+      "repetition": 5,
+      "started_at": "2026-12-27T21:06:09+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.55,
+        "power": "Battery Power",
+        "load_1m": 2.67
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 44.6554,
+        "startup_seconds": 1.4136,
+        "steady_seconds": 43.2418,
+        "steady_fps": 13.8523,
+        "pipeline_fps": 13.5505,
+        "frame_median_ms": 72.006,
+        "frame_p95_ms": 75.148
+      },
+      "stage_mean_ms": {
+        "annotation": 0.77917,
+        "csv_write": 0.040649,
+        "decode": 0.620579,
+        "frame_total": 72.189966,
+        "inference_tracking": 56.891705,
+        "lane_association": 0.004265,
+        "lane_detection": 8.17916,
+        "lane_temporal": 0.005991,
+        "motion_event": 0.064322,
+        "other": 0.017155,
+        "video_write": 5.58697
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1069,
+        "episodes": 2,
+        "observations_sha256": "6724d855351cc87b289ab2f5f5e62cc1b8e5c46bfafc9b5bcd88672fd95c803f",
+        "events_sha256": "e6746bdf919660eaddac982765bb4af7e5bc2af813f8c8fba44b2d223ab75d4f"
+      }
+    },
+    {
+      "configuration": "cpu-s-960",
+      "repetition": 5,
+      "started_at": "2026-12-27T21:07:10+00:00",
+      "conditions": {
+        "idle_cpu_percent": 98.65,
+        "power": "Battery Power",
+        "load_1m": 3.62
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 48.1726,
+        "startup_seconds": 1.433,
+        "steady_seconds": 46.7396,
+        "steady_fps": 12.8157,
+        "pipeline_fps": 12.5538,
+        "frame_median_ms": 77.6307,
+        "frame_p95_ms": 81.0546
+      },
+      "stage_mean_ms": {
+        "annotation": 0.817313,
+        "csv_write": 0.048516,
+        "decode": 0.626473,
+        "frame_total": 78.029366,
+        "inference_tracking": 62.661758,
+        "lane_association": 0.005081,
+        "lane_detection": 8.179051,
+        "lane_temporal": 0.005952,
+        "motion_event": 0.074418,
+        "other": 0.018324,
+        "video_write": 5.592479
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1349,
+        "episodes": 3,
+        "observations_sha256": "d4c5e8322627694d4cbd21baac4760ee804a670da253db8da745928600be24f7",
+        "events_sha256": "ab37ef34b73d93c0955ba5e59970b34cfa7914875073b998de32ed46cd466506"
+      }
+    },
+    {
+      "configuration": "cpu-m-640",
+      "repetition": 5,
+      "started_at": "2026-12-27T21:08:14+00:00",
+      "conditions": {
+        "idle_cpu_percent": 95.63,
+        "power": "Battery Power",
+        "load_1m": 3.31
+      },
+      "status": "ok",
+      "metrics": {
+        "process_seconds": 51.3544,
+        "startup_seconds": 1.4576,
+        "steady_seconds": 49.8968,
+        "steady_fps": 12.0048,
+        "pipeline_fps": 11.7699,
+        "frame_median_ms": 83.1967,
+        "frame_p95_ms": 86.1965
+      },
+      "stage_mean_ms": {
+        "annotation": 0.808281,
+        "csv_write": 0.044348,
+        "decode": 0.620345,
+        "frame_total": 83.300117,
+        "inference_tracking": 67.924401,
+        "lane_association": 0.004797,
+        "lane_detection": 8.176248,
+        "lane_temporal": 0.005931,
+        "motion_event": 0.069682,
+        "other": 0.017613,
+        "video_write": 5.628471
+      },
+      "outputs": {
+        "frames": 600,
+        "observations": 1225,
+        "episodes": 2,
+        "observations_sha256": "ce0ceb9941762d984c4cc3587cda2c7ae39bcec4a8588bc07db2efde54b90651",
+        "events_sha256": "42600708ddd30d33a2c4ce20b0e40df5fc28bb9a10e1b5f32cc9fae3066a6b48"
+      }
+    }
+  ]
+}

@@ -37,7 +37,7 @@ def test_default_configuration_is_passed_unchanged(monkeypatch, tmp_path, capsys
 
     assert calls[0] == load_config()
     output = capsys.readouterr().out
-    assert "Model: yolo11n.pt" in output
+    assert "Model: yolo11s.pt" in output
     assert "Device: mps" in output
     assert "Frames processed: 4" in output
     assert "data/videos/test_drive.mp4" in output
@@ -77,6 +77,8 @@ def test_cli_overrides_replace_file_values_without_editing_the_file(
         "mps",
         "--max-frames",
         "100",
+        "--image-size",
+        "1280",
     ])
 
     assert status == 0
@@ -87,6 +89,7 @@ def test_cli_overrides_replace_file_values_without_editing_the_file(
     assert config.video.max_frames == 100
     assert config.detector.device == "mps"
     assert config.detector.confidence == 0.4
+    assert config.detector.image_size == 1280
     assert config.detector.model_path == RoadVisionConfig().detector.model_path
     output = capsys.readouterr().out
     assert "not a collision warning" in output

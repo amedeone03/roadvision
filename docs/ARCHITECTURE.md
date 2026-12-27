@@ -24,10 +24,10 @@ flowchart TB
 
   subgraph Async["Asynchronous processing path"]
     Worker["backend.worker<br/>flock lock · poll · timeouts"]
-    CLI["RoadVision CLI<br/>YOLO11n + ByteTrack<br/>lane · association · evidence"]
+    CLI["RoadVision CLI<br/>YOLO11s + ByteTrack<br/>lane · association · evidence"]
     FFmpeg["Browser packaging<br/>checks H.264 / yuv420p<br/>encodes only older mp4v files"]
     Jobs[("jobs_data volume<br/>annotated.mp4 · CSVs · metadata.json<br/>playback.mp4")]
-    Models[("models_data volume<br/>yolo11n.pt")]
+    Models[("models_data volume<br/>yolo11s.pt")]
   end
 
   Browser -->|"localhost or SSH tunnel"| Nginx
@@ -53,7 +53,7 @@ flowchart TB
 | `api` | FastAPI | none (Compose network) | Enforces session + CSRF on `/api/*` except public `/health` and login/csrf helpers |
 | `worker` | Own image: backend + RoadVision CLI + FFmpeg | none | No HTTP; processes jobs only |
 
-The worker image checks the SHA-256 of `yolo11n.pt` on every start and refuses a download that does not match. While it runs, the worker updates `worker.heartbeat` in `api_data`. Its health check fails when that file is older than 30 seconds. Docker reports an unhealthy container but does not restart it.
+`ROADVISION_DETECTOR` selects the model: `small-960` (YOLO11s at 960 pixels, the default) or `nano-640` (YOLO11n at 640, faster, the default on Azure). The worker image checks the SHA-256 of the selected file on every start and refuses a download that does not match. While it runs, the worker updates `worker.heartbeat` in `api_data`. Its health check fails when that file is older than 30 seconds. Docker reports an unhealthy container but does not restart it.
 
 The React frontend does **not** run YOLO, OpenCV inference, or FFmpeg. Those run only in the worker (and CLI).
 

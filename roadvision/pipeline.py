@@ -122,6 +122,10 @@ class YoloByteTrack:
             self._providers = None
 
     def track(self, frame) -> list[TrackedObject]:
+        options = {}
+        if self._config.detector.backend == "pytorch":
+            # An exported ONNX file has its own fixed input size.
+            options["imgsz"] = self._config.detector.image_size
         try:
             results = self._model.track(
                 frame,
@@ -131,6 +135,7 @@ class YoloByteTrack:
                 classes=list(self._config.detector.classes),
                 device=self._config.detector.device,
                 verbose=False,
+                **options,
             )
         except Exception:
             self.close()
@@ -684,6 +689,11 @@ def _write_metadata(
         "configuration": to_mapping(config),
         "model": {
             "path": config.detector.model_path,
+            "image_size": (
+                config.detector.image_size
+                if config.detector.backend == "pytorch"
+                else None
+            ),
             "confidence": config.detector.confidence,
             "classes": list(config.detector.classes),
             "device": config.detector.device,

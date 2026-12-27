@@ -53,7 +53,7 @@ DEFAULT_PLAN = ROOT / "configs" / "benchmark.yaml"
 PACKAGES = ("torch", "ultralytics", "onnxruntime", "opencv-python",
             "opencv-python-headless", "numpy")
 PLAN_KEYS = {"runs", "cooldown_seconds", "min_idle_percent", "videos", "configurations"}
-CONFIGURATION_KEYS = {"name", "kind", "video", "device", "backend", "model", "python",
+CONFIGURATION_KEYS = {"name", "kind", "video", "device", "backend", "model", "image_size", "python",
                       "checkout", "commit", "environment"}
 
 # The public clip: 600 frames of rv-seq-06, a CC0 file on Wikimedia Commons.
@@ -203,7 +203,7 @@ def load_plan(path: Path, *, only: list[str] | None = None) -> dict:
             raise BenchmarkError(f"{item.get('name')}: unknown video {item.get('video')!r}")
         if not item.get("device"):
             raise BenchmarkError(f"{item.get('name')}: device is required")
-        if item["kind"] == "job" and {"backend", "model", "python"} & set(item):
+        if item["kind"] == "job" and {"backend", "model", "image_size", "python"} & set(item):
             raise BenchmarkError(f"{item['name']}: the worker only supports a device setting")
     if only:
         missing = set(only) - set(names)
@@ -245,6 +245,8 @@ def measure_pipeline(configuration: dict, video: Path, folder: Path) -> dict:
         command += ["--backend", configuration["backend"]]
     if configuration.get("model"):
         command += ["--model", str(_path(configuration["model"]))]
+    if configuration.get("image_size"):
+        command += ["--image-size", str(configuration["image_size"])]
     started = time.perf_counter()
     completed = subprocess.run(
         command, cwd=_checkout(configuration), capture_output=True, text=True, check=False,
@@ -406,6 +408,7 @@ def describe_configuration(configuration: dict) -> dict:
     return {
         **{key: configuration[key] for key in ("name", "kind", "video", "device")},
         "backend": configuration.get("backend", defaults.detector.backend),
+        **({"image_size": configuration["image_size"]} if configuration.get("image_size") else {}),
         "confidence": defaults.detector.confidence,
         "classes": list(defaults.detector.classes),
         "model": {"file": model.name, "sha256": sha256(model)},
@@ -735,8 +738,9 @@ def _inputs(document: dict) -> list[str]:
               "|---|---|---|---|---|---|"]
     for item in document["configurations"]:
         software = ", ".join(f"{name} {value}" for name, value in item["software"].items())
+        size = f" at {item['image_size']} px" if item.get("image_size") else ""
         lines.append(f"| `{item['name']}` | {item['backend']} | {item['device']} | "
-                     f"{item['model']['file']} | `{item['model']['sha256']}` | {software} |")
+                     f"{item['model']['file']}{size} | `{item['model']['sha256']}` | {software} |")
     versions = [item for item in document["configurations"]
                 if item.get("code") or item.get("environment")]
     if versions:

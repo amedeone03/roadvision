@@ -24,4 +24,4 @@ The original ByteTrack research repository is a separate project. It is licensed
 
 ## Model weights
 
-`yolo11n.pt` is not stored in this repository. The setup command downloads it from Ultralytics into the working directory. Those weights stay subject to Ultralytics' upstream terms. Downloading the file does not transfer ownership to RoadVision and does not change the weights' license.
+`yolo11s.pt` and `yolo11n.pt` are not stored in this repository. The first run downloads the selected file from Ultralytics into the working directory. Those weights stay subject to Ultralytics' upstream terms. Downloading the file does not transfer ownership to RoadVision and does not change the weights' license.

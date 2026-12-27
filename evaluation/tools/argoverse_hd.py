@@ -366,6 +366,10 @@ def run(arguments: argparse.Namespace) -> None:
     config = load_config(arguments.config)
     if arguments.confidence is not None:
         config = replace(config, detector=replace(config.detector, confidence=arguments.confidence))
+    if arguments.model is not None:
+        config = replace(config, detector=replace(config.detector, model_path=str(arguments.model)))
+    if arguments.image_size is not None:
+        config = replace(config, detector=replace(config.detector, image_size=arguments.image_size))
     validate_config(config)
     require_device(config.detector.device)
     drives = read_labels(arguments.labels)
@@ -432,6 +436,8 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--output", type=Path, required=True, help="a new folder for the results")
     run_parser.add_argument("--config", type=Path, default=ROOT / "configs" / "roadvision.yaml")
     run_parser.add_argument("--confidence", type=float, help="override the detection threshold")
+    run_parser.add_argument("--model", type=Path, help="override the model file")
+    run_parser.add_argument("--image-size", type=int, help="override the longer side of the model input, in pixels")
     run_parser.add_argument("--drives", nargs="+", help="default is every labeled drive")
     score_parser = commands.add_parser("score", help="score a finished run")
     score_parser.add_argument("--labels", type=Path, required=True)

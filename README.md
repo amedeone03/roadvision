@@ -6,7 +6,7 @@
 
 RoadVision is a computer vision pipeline for dashcam video, with the engineering to run and measure it. It detects and tracks road users, relates them to the ego lane, and records when a vehicle appears to grow in the image. It runs from the command line or as a containerized web app with a background worker.
 
-- **Measured accuracy:** scored on 24 public city drives with independent labels. It finds 39% of labeled vehicles, and 93% of the vehicle boxes it reports are right.
+- **Measured accuracy:** scored on 24 public city drives with independent labels. It finds 57% of labeled vehicles, up from 39% in v2.1, and 94% of the vehicle boxes it reports are right.
 - **Measured speed:** web jobs finish 1.25 to 1.29 times as fast as before, with identical data files.
 - **Tested as shipped:** CI builds the Docker images and runs a job from sign-in to playback.
 
@@ -32,7 +32,7 @@ RoadVision is a computer vision pipeline for dashcam video, with the engineering
 
 | Step | Method |
 |---|---|
-| Detection | Pretrained YOLO11n: person, bicycle, car, motorcycle, bus, truck |
+| Detection | Pretrained YOLO11s at 960 pixels: person, bicycle, car, motorcycle, bus, truck |
 | Tracking | ByteTrack, through Ultralytics |
 | Lane association | Classical lane geometry. Each object is `IN_LANE`, `OUT_LANE` or `UNKNOWN` |
 | Approach evidence | Episodes in which a tracked box in the ego lane keeps growing. This is an image-space pattern, not a distance or a speed |
@@ -49,24 +49,29 @@ The web app adds sign-in, uploads, a job queue, playback with seeking, a timelin
 
 ### Accuracy
 
-Detection and tracking were scored on [Argoverse-HD](evaluation/argoverse_hd.md): 24 drives and 15,062 frames, with labels that nobody on this project drew. The model is the stock YOLO11n, and nothing was trained or tuned on these drives.
+Detection and tracking were scored on [Argoverse-HD](evaluation/argoverse_hd.md): 24 drives and 15,062 frames, with labels that nobody on this project drew. The models are the stock YOLO11 files, and nothing was trained on these drives.
 
-| Class | Precision | Recall | HOTA | IDF1 |
+| Class | Model | Precision | Recall | HOTA | IDF1 |
+|---|---|---:|---:|---:|---:|
+| Vehicles (car, bus, truck) | YOLO11s at 960 (default) | 0.943 | 0.568 | 0.538 | 0.630 |
+| Vehicles (car, bus, truck) | YOLO11n at 640 (v2.1) | 0.928 | 0.390 | 0.427 | 0.492 |
+| People | YOLO11s at 960 (default) | 0.835 | 0.384 | 0.369 | 0.468 |
+| People | YOLO11n at 640 (v2.1) | 0.859 | 0.177 | 0.231 | 0.269 |
+
+The default was chosen from [eleven combinations](evaluation/argoverse_hd.md#larger-inputs-and-bigger-models) on these same drives, so its scores are slightly optimistic. It costs speed: the pipeline runs at 0.41 times the v2.1 rate on the Mac’s CPU, and 0.64 times on its GPU.
+
+Four fifths of the vehicles it still misses are 50 pixels tall or less, so small or far away. Share of labeled vehicles found, by height in the image:
+
+| Model | Up to 25 px | 25–50 px | 50–100 px | Over 100 px |
 |---|---:|---:|---:|---:|
-| Vehicles (car, bus, truck) | 0.928 | 0.390 | 0.427 | 0.492 |
-| People | 0.859 | 0.177 | 0.231 | 0.269 |
+| Default | 16.6% | 44.8% | 75.7% | 92.2% |
+| v2.1 | 1.0% | 19.1% | 54.2% | 87.0% |
 
-Three quarters of the missed vehicles are under 50 pixels tall, so small or far away. Share of labeled vehicles found, by height in the image:
-
-| Up to 25 px | 25–50 px | 50–100 px | Over 100 px |
-|---:|---:|---:|---:|
-| 1.0% | 19.1% | 54.2% | 87.0% |
-
-Precision and recall are at IoU 0.50 and the default 0.25 confidence. The metric code agrees with the reference tool TrackEval on every value compared. The drives come from two US cities, so the scores do not predict every camera or road. The labels say nothing about lanes or approach episodes, whose accuracy is not measured. See [all classes, limits and commands](evaluation/argoverse_hd.md).
+Precision and recall are at IoU 0.50 and the default 0.25 confidence. On the v2.1 results, the metric code agrees with the reference tool TrackEval on every value compared. The drives come from two US cities, so the scores do not predict every camera or road. The labels say nothing about lanes or approach episodes, whose accuracy is not measured. See [all classes, limits and commands](evaluation/argoverse_hd.md).
 
 ### Speed
 
-Web jobs used to draw a lane overlay that was thrown away, and encoded the video twice. Removing both, with a faster encoder preset, gave the same detections in less time. Medians of five runs on a 25-second 1080p clip:
+Web jobs used to draw a lane overlay that was thrown away, and encoded the video twice. Removing both, with a faster encoder preset, gave the same detections in less time. Medians of five runs on a 25-second 1080p clip, measured with the v2.1 model:
 
 | Upload queued to result ready | Before | Now | Gain |
 |---|---:|---:|---:|
@@ -75,13 +80,13 @@ Web jobs used to draw a lane overlay that was thrown away, and encoded the video
 
 The container uses the Azure worker’s limits but not its processor, so this is not an Azure speed. The only [Azure measurement](docs/AZURE_PERFORMANCE.md) is a single run from before these changes: 180 frames in 25.79 s (6.98 frames per second, startup included) on a two-core VM without a GPU.
 
-The command-line pipeline processed the same clip at about 37 frames per second on the Mac’s GPU, not counting startup. An experimental Core ML backend was 1.26 times as fast as PyTorch on another drive. The [speed benchmark](docs/BENCHMARK.md) has the ranges, method and raw data.
+The command-line pipeline processed the same clip at about 24 frames per second on the Mac’s GPU, or 37 with the v2.1 model, not counting startup. An experimental Core ML backend was 1.26 times as fast as PyTorch on another drive. The [speed benchmark](docs/BENCHMARK.md) has the ranges, method and raw data.
 
 ## Limitations
 
-- **Small and distant road users are mostly missed**, as the table above shows. People and trucks are weak even at medium sizes.
-- **Lane labels are often missing.** On the reference drive, 67% of observations are `UNKNOWN`. Most of those vehicles are above the fitted lane area, or the frame has no accepted lane.
-- **Approach episodes are not validated.** A manual review of all eight episodes on that drive could not confirm a physical approach in any of them.
+- **Small and distant road users are still often missed**, as the table above shows. Most vehicles under 50 pixels tall, and most people, are not found.
+- **Lane labels are often missing.** On the reference drive, 76% of observations are `UNKNOWN` (67% with the v2.1 model, which tracks fewer distant vehicles). Most of those vehicles are above the fitted lane area, or the frame has no accepted lane.
+- **Approach episodes are not validated.** A manual review of all eight episodes that v2.1 found on that drive could not confirm a physical approach in any of them.
 - **ByteTrack’s low-confidence stage is inactive.** Detections below 0.25 are dropped before tracking, so the stage meant to use them receives none. Lowering the threshold to 0.10 raised vehicle HOTA by only 0.003 and false vehicle boxes by 35%, so the default stayed.
 - **One job at a time.** The web app is built for one administrator and one worker on one machine.
 
@@ -115,7 +120,7 @@ pip install -r requirements.txt
 python -m roadvision run --input path/to/video.mp4 --output runs/demo --max-frames 100
 ```
 
-The first run downloads `yolo11n.pt`. The default device is `mps`, for Apple Silicon. Add `--device cpu` or `--device cuda` on other machines.
+The first run downloads `yolo11s.pt`. For the faster v2.1 model, add `--model yolo11n.pt --image-size 640`. The default device is `mps`, for Apple Silicon. Add `--device cpu` or `--device cuda` on other machines.
 
 ### Web app
 

@@ -7,6 +7,8 @@
 # older commit that also holds the model file. Where Git is missing, `commit` names
 # that version. `environment` sets variables for the measured process.
 #
+# Optional: `model` and `image_size` replace the application defaults.
+#
 # Paths are relative to the repository root. Configurations are interleaved, so
 # a slow drift of the machine affects all of them.
 
@@ -40,6 +42,9 @@ configurations:
     kind: pipeline
     video: reference-drive
     device: mps
+    # The same model and input size as the Core ML file.
+    model: yolo11n.pt
+    image_size: 640
   - name: drive-coreml
     kind: pipeline
     video: reference-drive

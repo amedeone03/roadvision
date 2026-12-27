@@ -269,7 +269,7 @@ def _run_pipeline(video, output_dir, *, model_path, device, providers, profile: 
     config = replace(
         config,
         video=replace(config.video, input_path=str(video), output_dir=str(output_dir), max_frames=None),
-        detector=replace(config.detector, model_path=str(model_path), device=device),
+        detector=replace(config.detector, model_path=str(model_path), image_size=640, device=device),
     )
     logging.info("Starting %s on %s profile=%s", output_dir, device, profile)
     if providers is None:
