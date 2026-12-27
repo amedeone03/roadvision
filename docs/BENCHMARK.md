@@ -64,7 +64,7 @@ The benchmark needs FFmpeg, the project’s Python environment and `yolo11s.pt` 
    python scripts/benchmark_pipeline.py report runs/benchmark/result.json --output runs/benchmark/result.md
    ```
 
-Without `--only`, every configuration in [`configs/benchmark.yaml`](../configs/benchmark.yaml) runs. The two `drive-` configurations need the private reference drive, and `drive-coreml` also needs the exported ONNX file and its own environment ([setup](optional_coreml_backend.md)). On Linux, copy the plan, set `device: cpu`, and pass the copy with `--plan`.
+Without `--only`, every configuration in [`configs/benchmark.yaml`](../configs/benchmark.yaml) runs. The two `drive-` configurations need the reference drive, a video found online whose source is unknown, so it is not published, and `drive-coreml` also needs the exported ONNX file and its own environment ([setup](optional_coreml_backend.md)). On Linux, copy the plan, set `device: cpu`, and pass the copy with `--plan`.
 
 With FFmpeg 9.1 the clip’s SHA-256 is `593112c7b7d71d7123ef878508afddd2a308a4e59ddd404fb1bdd162b841771b`. Another x264 build can produce different bytes from the same frames. Compare two results only when their clip checksums match, or copy the clip between the machines.
 

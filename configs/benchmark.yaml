@@ -23,7 +23,7 @@ videos:
     description: 600 frames cut from a CC0 dashcam video, see docs/BENCHMARK.md
   reference-drive:
     path: data/videos/test_drive.mp4
-    description: The private 1,728-frame drive behind the earlier figures
+    description: A 1,728-frame drive found online, source unknown and not published, behind the earlier figures
 
 configurations:
   - name: mps

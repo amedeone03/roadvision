@@ -148,10 +148,10 @@ def _contact(frames: list[dict], path: Path, columns: int) -> None:
 
 
 def load_live() -> tuple[dict[int, list[dict]], list[dict], list[dict]]:
-    spec = importlib.util.spec_from_file_location("cvat_local", "/Users/ameboz/cvat/roadvision_import_tasks.py")
+    spec = importlib.util.spec_from_file_location("cvat_local", Path.home() / "cvat/roadvision_import_tasks.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    env = module.load_env(Path("/Users/ameboz/.cvat-local/admin.env"))
+    env = module.load_env(Path.home() / ".cvat-local/admin.env")
     cvat = module.Cvat(env["CVAT_URL"], env["CVAT_USERNAME"], env["CVAT_PASSWORD"])
     annotations = {}
     for task_id in (11, 13):

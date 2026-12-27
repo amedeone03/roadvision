@@ -36,7 +36,7 @@ REPORT_PATH = ROOT / "evaluation" / "development_proxy_metrics.json"
 FRAME_MAP = ROOT / "evaluation" / "development_subset_frame_map.csv"
 MANIFEST = ROOT / "evaluation" / "development_subset_manifest.csv"
 CONFIG_PATH = ROOT / "configs" / "roadvision.yaml"
-ENV_PATH = Path("/Users/ameboz/.cvat-local/admin.env")
+ENV_PATH = Path.home() / ".cvat-local/admin.env"
 OPERATING_CONFIDENCE = 0.25
 
 
@@ -211,7 +211,7 @@ def _predict(frame_rows: list[dict]) -> list[dict]:
 
 
 def _client():
-    spec = importlib.util.spec_from_file_location("cvat_local", "/Users/ameboz/cvat/roadvision_import_tasks.py")
+    spec = importlib.util.spec_from_file_location("cvat_local", Path.home() / "cvat/roadvision_import_tasks.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     env = module.load_env(ENV_PATH)
@@ -240,8 +240,8 @@ def main() -> int:
         "verified_development": {"status": "not eligible", "metrics": None},
         "held_out_test": {"status": "not run", "metrics": None},
         "reference": "Person A CVAT tasks 11 and 13, label_origin model_assisted_pending",
-        "predictions": str(prediction_path),
-        "configuration": str(CONFIG_PATH),
+        "predictions": prediction_path.relative_to(ROOT).as_posix(),
+        "configuration": CONFIG_PATH.relative_to(ROOT).as_posix(),
         "recordings": tables,
     }
     REPORT_PATH.write_text(json.dumps(document, indent=2) + "\n")

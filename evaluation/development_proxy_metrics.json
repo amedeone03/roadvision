@@ -9,8 +9,8 @@
     "metrics": null
   },
   "reference": "Person A CVAT tasks 11 and 13, label_origin model_assisted_pending",
-  "predictions": "/Users/ameboz/roadvision/data/evaluation/prepared/development_subset/roadvision_proxy_predictions.json",
-  "configuration": "/Users/ameboz/roadvision/configs/roadvision.yaml",
+  "predictions": "data/evaluation/prepared/development_subset/roadvision_proxy_predictions.json",
+  "configuration": "configs/roadvision.yaml",
   "recordings": [
     {
       "banner": "MODEL-ASSISTED PROXY METRICS \u2014 NOT VERIFIED GROUND TRUTH",

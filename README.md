@@ -13,10 +13,12 @@ RoadVision is a computer vision pipeline for dashcam video, with the engineering
 > **Experimental.** RoadVision is not a collision-warning system or a safety-certified ADAS, and it does not estimate physical time to collision.
 
 <p align="center">
-  <a href="assets/portfolio/demo-walkthrough.mp4"><img src="assets/portfolio/demo-walkthrough.gif" alt="Walkthrough of the RoadVision web app: sign in, upload a clip, watch the annotated video, check the summary and reopen a past job" width="920" /></a>
+  <a href="assets/portfolio/demo-walkthrough.mp4"><img src="assets/portfolio/demo-walkthrough.gif" alt="Walkthrough of the RoadVision web app: sign in, upload a clip, watch the annotated video, jump to an episode, and check the summary and downloads" width="920" /></a>
 </p>
 
 <p align="center">
+  <a href="https://amedeone03.github.io/roadvision/"><strong>Live demo</strong></a>
+  ·
   <a href="assets/portfolio/demo-walkthrough.mp4"><strong>Walkthrough video (43 seconds)</strong></a>
   ·
   <a href="#results">Results</a>
@@ -27,6 +29,8 @@ RoadVision is a computer vision pipeline for dashcam video, with the engineering
   ·
   <a href="docs/README.md">Documentation</a>
 </p>
+
+The [live demo](https://amedeone03.github.io/roadvision/) shows saved results from one real run, with nothing to install. Its clip is a [public-domain time-lapse](docs/DEMO.md#footage), so traffic moves about six times faster than it really did.
 
 ## What it does
 
@@ -85,7 +89,7 @@ The command-line pipeline processed the same clip at about 24 frames per second 
 ## Limitations
 
 - **Small and distant road users are still often missed**, as the table above shows. Most vehicles under 50 pixels tall, and most people, are not found.
-- **Lane labels are often missing.** On the reference drive, 76% of observations are `UNKNOWN` (67% with the v2.1 model, which tracks fewer distant vehicles). Most of those vehicles are above the fitted lane area, or the frame has no accepted lane.
+- **Lane labels are often missing.** On the reference drive, a 1,728-frame video found online, 76% of observations are `UNKNOWN` (67% with the v2.1 model, which tracks fewer distant vehicles). Most of those vehicles are above the fitted lane area, or the frame has no accepted lane.
 - **Approach episodes are not validated.** A manual review of all eight episodes that v2.1 found on that drive could not confirm a physical approach in any of them.
 - **ByteTrack’s low-confidence stage is inactive.** Detections below 0.25 are dropped before tracking, so the stage meant to use them receives none. Lowering the threshold to 0.10 raised vehicle HOTA by only 0.003 and false vehicle boxes by 35%, so the default stayed.
 - **One job at a time.** The web app is built for one administrator and one worker on one machine.

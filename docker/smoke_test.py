@@ -34,7 +34,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = "roadvision-smoke"
 # Real road footage, so that a working detector must find vehicles in it.
-SOURCE_CLIP = ROOT / "assets" / "demo.gif"
+SOURCE_CLIP = ROOT / "demo" / "results" / "playback.mp4"
+# Vehicles are close to the camera from here on.
+SOURCE_START_SECONDS = 10
 SOURCE_FRAMES = 48
 SHORT_CLIP = {"seconds": 4, "fps": 10}
 # Long enough that inference is still running when the worker is stopped.
@@ -127,10 +129,10 @@ class Stack:
         """Loop the source footage, using the FFmpeg inside the worker image."""
 
         remote = f"/tmp/{destination.name}"
-        self.compose("cp", str(SOURCE_CLIP), "worker:/tmp/source.gif")
+        self.compose("cp", str(SOURCE_CLIP), "worker:/tmp/source.mp4")
         self.in_worker(
-            "ffmpeg", "-v", "error", "-y", "-i", "/tmp/source.gif",
-            "-vf", f"loop=loop=-1:size={SOURCE_FRAMES},fps={fps},scale=640:-2",
+            "ffmpeg", "-v", "error", "-y", "-ss", str(SOURCE_START_SECONDS), "-i", "/tmp/source.mp4",
+            "-vf", f"scale=640:-2,loop=loop=-1:size={SOURCE_FRAMES},fps={fps}",
             "-t", str(seconds),
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast",
             remote,

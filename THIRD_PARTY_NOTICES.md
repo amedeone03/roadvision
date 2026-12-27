@@ -28,7 +28,7 @@ The original ByteTrack research repository is a separate project. It is licensed
 
 ## Demo footage
 
-`demo/results/playback.mp4` is made from "2020-04-16 원주시 도로주행.webm" by Choi Kwang-mo, published on Wikimedia Commons under CC0 1.0. It was trimmed, blurred and annotated. See the [demo guide](docs/DEMO.md#footage).
+`demo/results/playback.mp4` and the driving footage in `assets/portfolio/` are made from "2020-04-16 원주시 도로주행.webm" by Choi Kwang-mo, published on Wikimedia Commons under CC0 1.0. The footage was trimmed, blurred and annotated. See the [demo guide](docs/DEMO.md#footage).
 
 - Source: https://commons.wikimedia.org/wiki/File:2020-04-16_%EC%9B%90%EC%A3%BC%EC%8B%9C_%EB%8F%84%EB%A1%9C%EC%A3%BC%ED%96%89.webm
 - License: https://creativecommons.org/publicdomain/zero/1.0/

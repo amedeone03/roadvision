@@ -814,10 +814,10 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("no annotation snapshot found")
         snapshot = matches[-1]
     catalog = build_catalog(json.loads(snapshot.read_text()), REVIEW_DIR, load_frame_map())
-    spec = importlib.util.spec_from_file_location("cvat_local", "/Users/ameboz/cvat/roadvision_import_tasks.py")
+    spec = importlib.util.spec_from_file_location("cvat_local", Path.home() / "cvat/roadvision_import_tasks.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    env = module.load_env(Path("/Users/ameboz/.cvat-local/admin.env"))
+    env = module.load_env(Path.home() / ".cvat-local/admin.env")
     client = module.Cvat(env["CVAT_URL"], env["CVAT_USERNAME"], env["CVAT_PASSWORD"])
     status, task = client.request("GET", f"/api/tasks/{TASK_ID}")
     if status != 200 or task.get("name") != TASK_NAME:
