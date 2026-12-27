@@ -217,16 +217,16 @@ The application now uses `yolo11s` at 960 by default. `ROADVISION_DETECTOR=nano-
 
 ### Effect on approach-evidence episodes
 
-No labels exist for these episodes, so this shows what changed, not which result is right. Both models ran on the same two recordings:
+No labels exist for these episodes, so this shows what changed, not which result is right. Both models ran on the same two recordings. The reference drive is a video found online whose source is unknown, so it is not published:
 
 | Recording | Model | Tracked boxes | Episodes |
 |---|---|---|---|
 | Public clip, 600 frames | `yolo11n` at 640 | 836 | 2 |
 | Public clip, 600 frames | `yolo11s` at 960 | 1,349 | 3 |
-| Private drive, 1,728 frames | `yolo11n` at 640 | 2,656 | 8 |
-| Private drive, 1,728 frames | `yolo11s` at 960 | 5,258 | 5 |
+| Reference drive, 1,728 frames | `yolo11n` at 640 | 2,656 | 8 |
+| Reference drive, 1,728 frames | `yolo11s` at 960 | 5,258 | 5 |
 
-- Six of the ten earlier episodes still overlap an episode on the same object. The other four, all on the private drive, are gone.
+- Six of the ten earlier episodes still overlap an episode on the same object. The other four, all on the reference drive, are gone.
 - In three of those four, the new model tracks the same vehicle but its box does not grow. In the fourth, no growth value is available yet for those frames.
 - Two episodes are new. In both, the earlier model tracked the same vehicle but recorded no confirmed episode in those frames.
 
