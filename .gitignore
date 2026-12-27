@@ -50,6 +50,7 @@ admin.env
 # Future web application
 node_modules/
 dist/
+dist-demo/
 .next/
 out/
 build/

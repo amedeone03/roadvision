@@ -1,6 +1,6 @@
 # Scripts
 
-The app does not import anything here. Run scripts from the repository root. Most need the private reference drive or earlier files under `runs/`, which are not in Git, so a fresh clone can read them but not rerun them all. `benchmark_pipeline.py` works with a [public clip](../docs/BENCHMARK.md).
+The app does not import anything here. Run scripts from the repository root. Most need the private reference drive or earlier files under `runs/`, which are not in Git, so a fresh clone can read them but not rerun them all. `benchmark_pipeline.py` and `build_demo.py` work with [public](../docs/BENCHMARK.md) [recordings](../docs/DEMO.md#footage).
 
 ## Speed
 
@@ -12,6 +12,12 @@ The app does not import anything here. Run scripts from the repository root. Mos
 | `benchmark_onnx.py` | PyTorch compared with ONNX Runtime on the CPU | [ONNX Runtime](../docs/research/onnx_benchmark.md) |
 | `benchmark_coreml.py` | Core ML provider | [Core ML provider](../docs/research/coreml_provider_benchmark.md) |
 | `validate_coreml_full.py` | Core ML on the full reference drive | [Full video](../docs/research/coreml_full_validation.md) |
+
+## Public demo
+
+| Script | Purpose |
+|---|---|
+| `build_demo.py` | Rebuilds the [public demo’s](../docs/DEMO.md#public-demo) saved results from a public recording |
 
 ## Regression
 

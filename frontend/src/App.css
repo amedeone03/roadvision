@@ -627,3 +627,27 @@ button:disabled {
     flex-basis: 100%;
   }
 }
+
+.demo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+.demo-links a,
+.notice a {
+  color: var(--blue-dark);
+}
+
+.notice h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.notice ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}

@@ -10,6 +10,9 @@ import type {
   VideoUploadResponse,
 } from './types'
 
+/** The public demo has no API. It reads saved results from static files. */
+export const DEMO = import.meta.env.MODE === 'demo'
+
 let csrfToken: string | null = null
 
 export function getCsrfToken(): string | null {
@@ -104,7 +107,12 @@ async function requestJson<T>(
   try {
     response = await fetch(input, withCredentials(init))
   } catch {
-    throw new ApiError(0, 'Network error. Check that the API is running.')
+    throw new ApiError(
+      0,
+      DEMO
+        ? 'Network error. The saved results could not be loaded.'
+        : 'Network error. Check that the API is running.',
+    )
   }
 
   if (!response.ok) {
@@ -182,8 +190,14 @@ export async function createJob(videoId: string): Promise<JobCreateResponse> {
   })
 }
 
+function demoFile(name: string): string {
+  return `${import.meta.env.BASE_URL}${name}`
+}
+
 export async function getJob(jobId: string): Promise<JobStatusResponse> {
-  return requestJson<JobStatusResponse>(`/api/jobs/${jobId}`)
+  return requestJson<JobStatusResponse>(
+    DEMO ? demoFile('job.json') : `/api/jobs/${jobId}`,
+  )
 }
 
 export async function listJobs(): Promise<JobListResponse> {
@@ -200,11 +214,15 @@ export async function repackageJob(jobId: string): Promise<JobStatusResponse> {
 }
 
 export async function getJobSummary(jobId: string): Promise<JobSummaryResponse> {
-  return requestJson<JobSummaryResponse>(`/api/jobs/${jobId}/summary`)
+  return requestJson<JobSummaryResponse>(
+    DEMO ? demoFile('summary.json') : `/api/jobs/${jobId}/summary`,
+  )
 }
 
 export async function getJobEvents(jobId: string): Promise<JobEventsResponse> {
-  return requestJson<JobEventsResponse>(`/api/jobs/${jobId}/events`)
+  return requestJson<JobEventsResponse>(
+    DEMO ? demoFile('events.json') : `/api/jobs/${jobId}/events`,
+  )
 }
 
 export function artifactUrl(
@@ -212,6 +230,10 @@ export function artifactUrl(
   artifactName: ArtifactName,
   options?: { download?: boolean },
 ): string {
+  if (DEMO) {
+    // One file serves both, so visitors and the repository carry the video once.
+    return demoFile(artifactName === 'annotated.mp4' ? 'playback.mp4' : artifactName)
+  }
   const params = options?.download ? '?download=true' : ''
   return `/api/jobs/${jobId}/artifacts/${artifactName}${params}`
 }

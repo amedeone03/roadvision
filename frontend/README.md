@@ -10,10 +10,13 @@ React, TypeScript and Vite interface for signing in, uploading a video, followin
 | `npm test` | Vitest |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production build in `dist/` |
+| `npm run build:demo` | [Public demo](../docs/DEMO.md#public-demo) in `dist-demo/`, with saved results and no API |
+| `npm run preview:demo` | Serves `dist-demo/` locally |
 
 | File | Contents |
 |---|---|
 | `src/App.tsx` | Session, upload and page layout |
 | `src/useJob.ts` | Job creation, polling and reconnecting |
 | `src/JobHistory.tsx`, `src/ResultsPanel.tsx`, `src/LoginForm.tsx` | Past jobs, results, sign-in |
-| `src/api.ts` | API calls and CSRF token |
+| `src/api.ts` | API calls and CSRF token. In the demo build, reads saved files instead |
+| `src/DemoApp.tsx` | Page of the public demo |
