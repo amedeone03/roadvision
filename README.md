@@ -39,7 +39,7 @@ RoadVision is a computer vision pipeline for dashcam video, with the engineering
 
 Each run writes `annotated.mp4`, `observations.csv` (one row per tracked object per frame), `events.csv` (one row per episode) and `metadata.json` (configuration, counts and timing).
 
-The web app adds sign-in, uploads, a job queue, playback with seeking, and downloads.
+The web app adds sign-in, uploads, a job queue, playback with seeking, a timeline for jumping to approach-evidence episodes, and downloads.
 
 | Upload | Summary | Downloads |
 |---|---|---|

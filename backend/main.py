@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend import settings
-from backend.artifacts import artifact_response, build_job_summary
+from backend.artifacts import artifact_response, build_job_events, build_job_summary
 from backend.auth import (
     AuthConfigurationError,
     RequireSession,
@@ -127,6 +127,23 @@ class JobSummaryResponse(BaseModel):
     device: str | None = None
     backend: str | None = None
     playback_available: bool = False
+
+
+class ApproachEvidenceEpisode(BaseModel):
+    """Image-space evidence for one tracked vehicle, not a collision warning."""
+
+    track_id: int
+    vehicle_type: str | None = None
+    start_frame: int
+    end_frame: int
+    start_seconds: float
+    end_seconds: float
+
+
+class JobEventsResponse(BaseModel):
+    job_id: str
+    video_duration_seconds: float | None = None
+    events: list[ApproachEvidenceEpisode]
 
 
 class LoginRequest(BaseModel):
@@ -271,6 +288,11 @@ def get_processing_job(job_id: str, _session: RequireSession):
 @app.get("/api/jobs/{job_id}/summary", response_model=JobSummaryResponse)
 def get_job_summary(job_id: str, _session: RequireSession):
     return build_job_summary(job_id)
+
+
+@app.get("/api/jobs/{job_id}/events", response_model=JobEventsResponse)
+def get_job_events(job_id: str, _session: RequireSession):
+    return build_job_events(job_id)
 
 
 @app.get("/api/jobs/{job_id}/artifacts/{artifact_name}")

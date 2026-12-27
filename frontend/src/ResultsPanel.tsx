@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { artifactUrl, getJobSummary } from './api'
+import EpisodeReview from './EpisodeReview'
 import { formatTimestamp } from './format'
 import type { ArtifactName, JobStatusResponse, JobSummaryResponse } from './types'
 import { ApiError } from './types'
@@ -35,6 +36,7 @@ type ResultsPanelProps = {
 }
 
 export default function ResultsPanel({ job }: ResultsPanelProps) {
+  const videoRef = useRef<HTMLVideoElement>(null)
   const [summary, setSummary] = useState<JobSummaryResponse | null>(null)
   const [summaryError, setSummaryError] = useState<string | null>(null)
   const [summaryLoading, setSummaryLoading] = useState(true)
@@ -102,6 +104,7 @@ export default function ResultsPanel({ job }: ResultsPanelProps) {
         </div>
         {videoSrc ? (
           <video
+            ref={videoRef}
             className="result-video"
             controls
             playsInline
@@ -129,6 +132,9 @@ export default function ResultsPanel({ job }: ResultsPanelProps) {
           <p className="message error" role="alert">
             {videoError}
           </p>
+        ) : null}
+        {videoSrc ? (
+          <EpisodeReview key={job.job_id} jobId={job.job_id} videoRef={videoRef} />
         ) : null}
       </div>
 
