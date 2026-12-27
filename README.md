@@ -107,6 +107,7 @@ The API accepts uploads and creates jobs. A separate worker runs the same comman
 - Stopping the worker also stops its analysis process and marks the job failed before the lock is released
 - The worker checks the model file’s SHA-256 before loading it, and its health check fails when the loop stalls
 - CI runs lint, the Python and frontend tests, and a container test from sign-in to playback
+- Every complete accuracy run is [recorded](evaluation/experiments/README.md) with its settings, model checksum, versions and scores. CI fails when the detector settings have no recorded score or a clearly lower one, and when the models' output on a test scene changes. It does not measure accuracy itself
 
 ## Quick start
 

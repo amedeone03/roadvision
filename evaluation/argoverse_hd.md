@@ -38,6 +38,8 @@ python evaluation/tools/argoverse_hd.py score --labels LABELS --results runs/arg
 
 `run` uses the pipeline's own `YoloByteTrack` class and `configs/roadvision.yaml`, with a new model and tracker for each drive. The last two options select the v2.1 model that the first results describe. Without them, the current default runs. `run.json` records the commit, model and label checksums, settings, and software versions.
 
+Add a complete run to the [recorded experiments](experiments/README.md) with `experiments.py add`. GitHub checks the application's settings against those records.
+
 ## Scoring rules
 
 These were fixed before any result was seen.

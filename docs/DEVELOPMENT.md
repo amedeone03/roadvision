@@ -52,6 +52,13 @@ python -m pytest tests -q
 ```
 
 ```bash
+python evaluation/tools/experiments.py check --base origin/main
+python evaluation/tools/model_output_check.py check
+```
+
+These two compare the detector settings with their [recorded scores](../evaluation/experiments/README.md) and run the models on a test scene. The second downloads the two model files if they are missing.
+
+```bash
 cd frontend
 npm test
 npm run typecheck

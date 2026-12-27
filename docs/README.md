@@ -14,6 +14,7 @@
 | Document | Contents | How far to trust it |
 |---|---|---|
 | [Argoverse-HD evaluation](../evaluation/argoverse_hd.md) | Detection and tracking on 24 public city drives | Independent labels; metrics agree with TrackEval |
+| [Recorded experiments](../evaluation/experiments/README.md) | Settings, versions and scores of every complete Argoverse-HD run, and what GitHub checks | Copied from the runs by a script |
 | [Speed benchmark](BENCHMARK.md) | Pipeline and web job speed on an Apple M4 | Five runs per setup, raw data included |
 | [Azure performance](AZURE_PERFORMANCE.md) | One short clip on a CPU-only VM | Single run |
 | [Evaluation status](EVALUATION_STATUS.md) | What is and is not verified about accuracy | Read this before quoting any accuracy figure |
