@@ -1,0 +1,16 @@
+{
+  "frames_processed": 600,
+  "observation_count": 1430,
+  "episode_count": 4,
+  "accepted_lane_frames": 188,
+  "elapsed_seconds": 24.655025,
+  "processing_fps": 24.33581,
+  "video_width": 1920,
+  "video_height": 1080,
+  "video_fps": 24.0,
+  "model_name": "yolo11s.pt",
+  "device": "mps",
+  "backend": "pytorch",
+  "job_id": "demo",
+  "playback_available": true
+}

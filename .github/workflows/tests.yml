@@ -86,6 +86,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Public demo build
+        run: npm run build:demo
+
   containers:
     name: Container smoke test
     runs-on: ubuntu-latest

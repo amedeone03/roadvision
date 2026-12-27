@@ -1,8 +1,16 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({
+// `--mode demo` builds the public demo: the results page with saved files, no API.
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  ...(mode === 'demo'
+    ? {
+        base: './',
+        publicDir: '../demo/results',
+        build: { outDir: 'dist-demo' },
+      }
+    : {}),
   server: {
     proxy: {
       '/api': {
@@ -20,4 +28,4 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     css: true,
   },
-})
+}))

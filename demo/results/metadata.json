@@ -1,0 +1,183 @@
+{
+  "configuration": {
+    "approach": {
+      "growth_threshold": 0.15
+    },
+    "association": {
+      "lateral_margin": 0.05
+    },
+    "detector": {
+      "backend": "pytorch",
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "confidence": 0.25,
+      "device": "mps",
+      "image_size": 960,
+      "model_path": "yolo11s.pt"
+    },
+    "lane_detector": {
+      "blur_kernel": [
+        5,
+        5
+      ],
+      "blur_sigma": 0.0,
+      "canny_high": 150,
+      "canny_low": 50,
+      "fit_y_bottom": 0.9,
+      "fit_y_top": 0.68,
+      "hough_rho": 1.0,
+      "hough_theta_deg": 1.0,
+      "hough_threshold": 40,
+      "max_abs_slope": 3.0,
+      "max_bottom_width_px": 1350,
+      "max_line_gap": 30,
+      "max_top_width_px": 500,
+      "min_abs_slope": 0.4,
+      "min_bottom_width_px": 650,
+      "min_line_length": 40,
+      "min_top_width_px": 0,
+      "reference_width_px": 1920,
+      "roi_bottom_left_x": 0.2,
+      "roi_bottom_right_x": 0.95,
+      "roi_top_left_x": 0.43,
+      "roi_top_right_x": 0.58,
+      "roi_top_y": 0.52
+    },
+    "lane_filter": {
+      "max_candidate_gap": 2,
+      "max_jump": 100,
+      "max_reference_age": 5
+    },
+    "lane_smoother": {
+      "alpha": 0.3
+    },
+    "motion": {
+      "robust_window": 5
+    },
+    "output": {
+      "annotated_video": "annotated.mp4",
+      "events_csv": "events.csv",
+      "metadata_json": "metadata.json",
+      "observations_csv": "observations.csv",
+      "video_codec": "h264"
+    },
+    "stabilizer": {
+      "max_gap": 2,
+      "min_confirmations": 3
+    },
+    "time_to_contact": {
+      "min_growth": 0.15
+    },
+    "tracker": {
+      "config_path": "configs/bytetrack_threshold.yaml"
+    },
+    "video": {
+      "input_path": "runs/demo/wonju-drive.mp4",
+      "max_frames": null,
+      "output_dir": "runs/demo/out"
+    }
+  },
+  "counts": {
+    "accepted_lane_frames": 188,
+    "episodes": 4,
+    "observations": 1430
+  },
+  "formatting": {
+    "bbox_decimals": 2,
+    "confidence_decimals": 4,
+    "lateral_margin_decimals": 5,
+    "motion_uses_unrounded_detector_boxes": true,
+    "timestamp_decimals": 3
+  },
+  "model": {
+    "classes": [
+      0,
+      1,
+      2,
+      3,
+      5,
+      7
+    ],
+    "confidence": 0.25,
+    "device": "mps",
+    "image_size": 960,
+    "path": "yolo11s.pt"
+  },
+  "outputs": {
+    "annotated_video": "annotated.mp4",
+    "event_columns": [
+      "track_id",
+      "start_frame",
+      "end_frame",
+      "confirmation_frame",
+      "duration_frames",
+      "duration_s",
+      "positive_frames",
+      "interruption_frames",
+      "min_tau_proxy_s"
+    ],
+    "events_csv": "events.csv",
+    "metadata_json": "metadata.json",
+    "observation_columns": [
+      "frame",
+      "timestamp",
+      "track_id",
+      "class_id",
+      "class_name",
+      "confidence",
+      "x1",
+      "y1",
+      "x2",
+      "y2",
+      "contact_x",
+      "contact_y",
+      "lane_status",
+      "lane_reason",
+      "baseline_status",
+      "baseline_reason",
+      "normalized_lateral_margin",
+      "lane_valid",
+      "lane_geometry_valid",
+      "lane_temporal_reason",
+      "height",
+      "time_seconds",
+      "growth_robust_5",
+      "approach_state",
+      "tau_proxy_s",
+      "evidence",
+      "event_state"
+    ],
+    "observations_csv": "observations.csv"
+  },
+  "schema_version": "1",
+  "timing": {
+    "elapsed_seconds": 24.655025,
+    "frames_per_second": 24.33581
+  },
+  "tracker": {
+    "path": "configs/bytetrack_threshold.yaml",
+    "settings": {
+      "fuse_score": true,
+      "match_thresh": 0.8,
+      "new_track_thresh": 0.4,
+      "track_buffer": 30,
+      "track_high_thresh": 0.25,
+      "track_low_thresh": 0.1,
+      "tracker_type": "bytetrack"
+    }
+  },
+  "video": {
+    "container_frame_count": 600,
+    "fps": 24.0,
+    "frames_processed": 600,
+    "height": 1080,
+    "path": "runs/demo/wonju-drive.mp4",
+    "width": 1920
+  }
+}

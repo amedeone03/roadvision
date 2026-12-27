@@ -29,12 +29,14 @@ evaluation/local
 # Frontend build artifacts and dependencies (image builds its own).
 frontend/node_modules
 frontend/dist
+frontend/dist-demo
 frontend/coverage
 frontend/.vite
 
 # Docs/assets not needed in runtime images (keep Docker context small).
 docs
 assets
+demo
 scripts
 *.md
 !README.md

@@ -215,20 +215,25 @@ def build_job_events(job_id: str) -> dict:
 
     job = require_job_results(job_id)
     summary = summarize_metadata(load_metadata(job))
+    events = resolve_artifact_path(job, "events.csv")
+    return events_document(job_id, summary, events, events.with_name("observations.csv"))
+
+
+def events_document(job_id: str, summary: dict, events: Path, observations: Path) -> dict:
+    """Combine a summary with the episode and observation tables of the same run."""
+
     fps = summary["video_fps"]
     if fps is None or not math.isfinite(fps) or fps <= 0:
         raise HTTPException(status_code=422, detail="metadata.json has no valid frame rate")
 
-    episodes = read_episodes(resolve_artifact_path(job, "events.csv"))
-    types: dict[int, str] = {}
-    if episodes:
-        try:
-            types = vehicle_types(
-                resolve_artifact_path(job, "observations.csv"),
-                {episode["track_id"] for episode in episodes},
-            )
-        except HTTPException:
-            pass  # The times are still useful without the vehicle type.
+    episodes = read_episodes(events)
+    # Without a readable observations file the times are still useful, so
+    # vehicle_types returns nothing instead of failing.
+    types = (
+        vehicle_types(observations, {episode["track_id"] for episode in episodes})
+        if episodes
+        else {}
+    )
 
     frames = summary["frames_processed"]
     return {
