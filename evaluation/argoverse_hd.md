@@ -109,6 +109,18 @@ ByteTrack can use weak detections (0.10 to 0.25) to continue a track, but the 0.
 
 Vehicle HOTA rose on 19 of 24 drives and fell on 5. The gain is about 0.003, while false boxes rose by 35% for vehicles and 54% for people. That does not justify changing the default, so it stays at 0.25.
 
+## Larger inputs and bigger models
+
+The baseline shrinks each 1920×1200 frame to 640×416 before detection. This comparison asks whether a larger input or a bigger stock YOLO11 model finds more small and distant objects. Nothing is trained.
+
+These rules were written before any of the new runs:
+
+- Every run covers all 24 drives. Only `--model` and `--image-size` change; the 0.25 threshold and ByteTrack settings stay.
+- HOTA for vehicles and for people is the main score, because recall alone rewards false boxes. Precision, recall, identity switches and found objects by label height are reported beside it.
+- Speed is measured separately with `scripts/benchmark_pipeline.py`, with nothing else running.
+- Every configuration that is run is reported, including those that do not help.
+- The best configuration is chosen on the same drives that score it, so its score is slightly optimistic. The number of drives that improve is reported too.
+
 ## Limits to state beside any score
 
 - The authors warn that some tracks are split at segment boundaries and that track ids can be noisy. This lowers association scores for any tracker.

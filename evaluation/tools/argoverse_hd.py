@@ -345,6 +345,18 @@ def run_drive(paths: list[Path], detector) -> list[tuple]:
     return rows
 
 
+def set_image_size(detector, size: int | None) -> int:
+    """Set the detector's input size and return the size in effect.
+
+    The application has no such setting: it uses the size stored in the model
+    file. This changes the loaded model only, so the application stays as it is.
+    """
+
+    if size is not None:
+        detector._model.overrides["imgsz"] = size
+    return detector._model.overrides["imgsz"]
+
+
 def _git(*arguments: str) -> str:
     return subprocess.run(
         ["git", *arguments], cwd=ROOT, capture_output=True, text=True, check=True,
@@ -366,6 +378,8 @@ def run(arguments: argparse.Namespace) -> None:
     config = load_config(arguments.config)
     if arguments.confidence is not None:
         config = replace(config, detector=replace(config.detector, confidence=arguments.confidence))
+    if arguments.model is not None:
+        config = replace(config, detector=replace(config.detector, model_path=str(arguments.model)))
     validate_config(config)
     require_device(config.detector.device)
     drives = read_labels(arguments.labels)
@@ -381,6 +395,7 @@ def run(arguments: argparse.Namespace) -> None:
     for name, files in paths.items():
         detector = YoloByteTrack(config)
         try:
+            image_size = set_image_size(detector, arguments.image_size)
             rows = run_drive(files, detector)
         finally:
             detector.close()
@@ -397,6 +412,7 @@ def run(arguments: argparse.Namespace) -> None:
         "model_sha256": _sha256(Path(config.detector.model_path)),
         "tracker_sha256": _sha256(Path(config.tracker.config_path)),
         "detector": to_mapping(config)["detector"],
+        "image_size": image_size,
         "tracker": Path(config.tracker.config_path).read_text(encoding="utf-8").splitlines(),
         "software": {
             "python": platform.python_version(),
@@ -432,6 +448,8 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--output", type=Path, required=True, help="a new folder for the results")
     run_parser.add_argument("--config", type=Path, default=ROOT / "configs" / "roadvision.yaml")
     run_parser.add_argument("--confidence", type=float, help="override the detection threshold")
+    run_parser.add_argument("--model", type=Path, help="override the model file")
+    run_parser.add_argument("--image-size", type=int, help="override the longer side of the model input, in pixels")
     run_parser.add_argument("--drives", nargs="+", help="default is every labeled drive")
     score_parser = commands.add_parser("score", help="score a finished run")
     score_parser.add_argument("--labels", type=Path, required=True)
