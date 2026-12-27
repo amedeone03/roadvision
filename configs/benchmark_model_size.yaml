@@ -1,0 +1,85 @@
+# Speed of larger inputs and bigger models. See evaluation/argoverse_hd.md.
+#
+# The sized model files come from scripts/set_model_image_size.py. Their
+# weights equal the published ones; only the stored input size differs.
+
+runs: 5
+cooldown_seconds: 15
+min_idle_percent: 85
+
+videos:
+  public-clip:
+    path: runs/benchmark/public-clip.mp4
+    description: 600 frames cut from a CC0 dashcam video, see docs/BENCHMARK.md
+
+configurations:
+  - name: mps-n-640
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: yolo11n.pt
+  - name: mps-n-960
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: runs/models/sized/yolo11n-960.pt
+  - name: mps-n-1280
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: runs/models/sized/yolo11n-1280.pt
+  - name: mps-n-1920
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: runs/models/sized/yolo11n-1920.pt
+  - name: mps-s-960
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: runs/models/sized/yolo11s-960.pt
+  - name: mps-s-1280
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: runs/models/sized/yolo11s-1280.pt
+  - name: mps-m-640
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: runs/models/sized/yolo11m-640.pt
+  - name: mps-m-960
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: runs/models/sized/yolo11m-960.pt
+  - name: mps-m-1280
+    kind: pipeline
+    video: public-clip
+    device: mps
+    model: runs/models/sized/yolo11m-1280.pt
+  - name: cpu-n-640
+    kind: pipeline
+    video: public-clip
+    device: cpu
+    model: yolo11n.pt
+  - name: cpu-n-960
+    kind: pipeline
+    video: public-clip
+    device: cpu
+    model: runs/models/sized/yolo11n-960.pt
+  - name: cpu-n-1280
+    kind: pipeline
+    video: public-clip
+    device: cpu
+    model: runs/models/sized/yolo11n-1280.pt
+  - name: cpu-s-960
+    kind: pipeline
+    video: public-clip
+    device: cpu
+    model: runs/models/sized/yolo11s-960.pt
+  - name: cpu-m-640
+    kind: pipeline
+    video: public-clip
+    device: cpu
+    model: runs/models/sized/yolo11m-640.pt
