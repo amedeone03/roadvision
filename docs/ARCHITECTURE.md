@@ -64,12 +64,13 @@ The React frontend does **not** run YOLO, OpenCV inference, or FFmpeg. Those run
 3. **Create job (sync)** — insert `queued` row in SQLite (`api_data`).
 4. **Process (async)** — worker exclusive-locks `worker.lock`, claims job, runs CLI into `runs/jobs/<job_id>/` (`jobs_data`), then packages `playback.mp4`. The CLI pipes frames to FFmpeg, so `annotated.mp4` is already H.264 and `playback.mp4` is a hard link to it. If a one-frame test encode fails first, the CLI writes mp4v and packaging encodes it.
 5. **Complete (async → sync visible)** — job marked `completed` only after packaging validation; UI polls and then streams playback with HTTP Range.
+   `GET /api/jobs/<job_id>/events` turns `events.csv` frame numbers into video times for the timeline and episode list. It reads saved files only, and leaves out the time-based proxy value.
 6. **Failure** — timeouts, crashes, or packaging errors mark `failed`; analysis artifacts may remain on disk; incomplete playback files are removed.
 7. **Retry packaging** — if all four analysis files are complete, they stay downloadable and `POST /api/jobs/<job_id>/repackage` queues the job again. The worker then only packages it; inference does not run.
 
 ## Authentication boundary
 
-- Unauthenticated clients receive **401** on upload/job/summary/artifact routes.
+- Unauthenticated clients receive **401** on upload/job/summary/events/artifact routes.
 - `/health` remains public and minimal.
 - CSRF: `X-CSRF-Token` + `ROADVISION_TRUSTED_ORIGINS`. The token is derived from the session, so all tabs share it; before login it is a double-submit cookie.
 - OpenAPI `/docs` is disabled unless `ROADVISION_ENABLE_DOCS=true`.
