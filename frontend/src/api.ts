@@ -2,6 +2,7 @@ import { ApiError } from './types'
 import type {
   ArtifactName,
   JobCreateResponse,
+  JobEventsResponse,
   JobListResponse,
   JobStatusResponse,
   JobSummaryResponse,
@@ -200,6 +201,10 @@ export async function repackageJob(jobId: string): Promise<JobStatusResponse> {
 
 export async function getJobSummary(jobId: string): Promise<JobSummaryResponse> {
   return requestJson<JobSummaryResponse>(`/api/jobs/${jobId}/summary`)
+}
+
+export async function getJobEvents(jobId: string): Promise<JobEventsResponse> {
+  return requestJson<JobEventsResponse>(`/api/jobs/${jobId}/events`)
 }
 
 export function artifactUrl(

@@ -51,6 +51,22 @@ export type JobSummaryResponse = {
   playback_available?: boolean
 }
 
+/** Image-space evidence for one tracked vehicle, not a collision warning. */
+export type ApproachEvidenceEpisode = {
+  track_id: number
+  vehicle_type: string | null
+  start_frame: number
+  end_frame: number
+  start_seconds: number
+  end_seconds: number
+}
+
+export type JobEventsResponse = {
+  job_id: string
+  video_duration_seconds: number | null
+  events: ApproachEvidenceEpisode[]
+}
+
 export type ArtifactName =
   | 'annotated.mp4'
   | 'playback.mp4'

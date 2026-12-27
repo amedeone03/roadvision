@@ -282,3 +282,79 @@ def test_summarize_metadata_ignores_absolute_paths():
     assert summary["model_name"] == "yolo11n.pt"
     assert "path" not in summary
     assert all("/secret/" not in str(value) for value in summary.values())
+
+
+EVENTS_HEADER = (
+    "track_id,start_frame,end_frame,confirmation_frame,duration_frames,"
+    "duration_s,positive_frames,interruption_frames,min_tau_proxy_s\n"
+)
+
+
+def _seed_events(api_env, events: str, observations: str = "") -> Path:
+    metadata = json.loads(json.dumps(FIXTURE_METADATA))
+    metadata["video"].update(fps=10.0, frames_processed=300)
+    output_dir = _seed_completed_job(api_env, metadata=metadata)
+    (output_dir / "events.csv").write_text(events, encoding="utf-8")
+    (output_dir / "observations.csv").write_text(
+        "frame,track_id,class_name\n" + observations, encoding="utf-8"
+    )
+    return output_dir
+
+
+def test_events_have_video_times_and_the_usual_vehicle_type(api_env):
+    _seed_events(
+        api_env,
+        EVENTS_HEADER + "7,101,103,103,3,0.3,3,0,1.5\n2,1,3,3,3,0.3,3,0,2.5\n",
+        # Track 7 is briefly read as a car, but is mostly a truck.
+        "1,2,car\n101,7,car\n102,7,car\n103,7,truck\n104,7,truck\n105,7,truck\n",
+    )
+    response = client.get(f"/api/jobs/{COMPLETED_JOB}/events")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["video_duration_seconds"] == 30.0
+    assert body["events"] == [
+        {
+            "track_id": 2,
+            "vehicle_type": "car",
+            "start_frame": 1,
+            "end_frame": 3,
+            "start_seconds": 0.0,
+            "end_seconds": 0.3,
+        },
+        {
+            "track_id": 7,
+            "vehicle_type": "truck",
+            "start_frame": 101,
+            "end_frame": 103,
+            "start_seconds": 10.0,
+            "end_seconds": 10.3,
+        },
+    ]
+    # The time-based proxy must not reach the interface.
+    assert "tau" not in response.text
+
+
+def test_events_can_be_empty_or_lack_a_vehicle_type(api_env):
+    output_dir = _seed_events(api_env, EVENTS_HEADER)
+    url = f"/api/jobs/{COMPLETED_JOB}/events"
+    assert client.get(url).json()["events"] == []
+
+    (output_dir / "events.csv").write_text(EVENTS_HEADER + "2,1,3,3,3,0.3,3,0,\n")
+    assert client.get(url).json()["events"][0]["vehicle_type"] is None
+    (output_dir / "observations.csv").unlink()
+    assert client.get(url).json()["events"][0]["vehicle_type"] is None
+
+
+def test_events_reject_bad_files_and_unfinished_jobs(api_env):
+    output_dir = _seed_events(api_env, EVENTS_HEADER + "2,one,3,3,3,0.3,3,0,\n")
+    _seed_queued_job(api_env)
+    url = f"/api/jobs/{COMPLETED_JOB}/events"
+    assert client.get(url).status_code == 422
+    (output_dir / "metadata.json").write_text('{"video": {"fps": 0}}')
+    assert client.get(url).status_code == 422
+    assert client.get(f"/api/jobs/{QUEUED_JOB}/events").status_code == 409
+
+
+def test_events_require_sign_in(api_env):
+    _seed_events(api_env, EVENTS_HEADER)
+    assert TestClient(app).get(f"/api/jobs/{COMPLETED_JOB}/events").status_code == 401

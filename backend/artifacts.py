@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import json
+import math
+from collections import Counter
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -148,8 +151,7 @@ def summarize_metadata(document: dict) -> dict:
     }
 
 
-def build_job_summary(job_id: str) -> dict:
-    job = require_job_results(job_id)
+def load_metadata(job: dict) -> dict:
     metadata_path = resolve_artifact_path(job, "metadata.json")
     try:
         document = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -160,11 +162,89 @@ def build_job_summary(job_id: str) -> dict:
         ) from exc
     if not isinstance(document, dict):
         raise HTTPException(status_code=422, detail="metadata.json is missing or malformed")
+    return document
 
-    summary = summarize_metadata(document)
+
+def build_job_summary(job_id: str) -> dict:
+    job = require_job_results(job_id)
+    summary = summarize_metadata(load_metadata(job))
     summary["job_id"] = job_id
     summary["playback_available"] = playback_available(job)
     return summary
+
+
+def read_episodes(path: Path) -> list[dict]:
+    """Read the frame range and track of each row in events.csv."""
+
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            episodes = [
+                {
+                    "track_id": int(row["track_id"]),
+                    "start_frame": int(row["start_frame"]),
+                    "end_frame": int(row["end_frame"]),
+                }
+                for row in csv.DictReader(handle)
+            ]
+    except (OSError, UnicodeDecodeError, csv.Error, KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="events.csv is malformed") from exc
+    return sorted(episodes, key=lambda item: (item["start_frame"], item["track_id"]))
+
+
+def vehicle_types(path: Path, track_ids: set[int]) -> dict[int, str]:
+    """Return the class each track was most often given in the whole video.
+
+    The detector can change its mind between frames. One type per track keeps the
+    same vehicle from being listed as a car in one episode and a truck in another.
+    """
+
+    votes: dict[int, Counter] = {}
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                track_id, name = _as_int(row.get("track_id")), row.get("class_name")
+                if track_id in track_ids and name:
+                    votes.setdefault(track_id, Counter())[name] += 1
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return {}
+    return {track_id: counter.most_common(1)[0][0] for track_id, counter in votes.items()}
+
+
+def build_job_events(job_id: str) -> dict:
+    """List a job's approach-evidence episodes with their position in the video."""
+
+    job = require_job_results(job_id)
+    summary = summarize_metadata(load_metadata(job))
+    fps = summary["video_fps"]
+    if fps is None or not math.isfinite(fps) or fps <= 0:
+        raise HTTPException(status_code=422, detail="metadata.json has no valid frame rate")
+
+    episodes = read_episodes(resolve_artifact_path(job, "events.csv"))
+    types: dict[int, str] = {}
+    if episodes:
+        try:
+            types = vehicle_types(
+                resolve_artifact_path(job, "observations.csv"),
+                {episode["track_id"] for episode in episodes},
+            )
+        except HTTPException:
+            pass  # The times are still useful without the vehicle type.
+
+    frames = summary["frames_processed"]
+    return {
+        "job_id": job_id,
+        "video_duration_seconds": None if frames is None else round(frames / fps, 3),
+        "events": [
+            {
+                **episode,
+                "vehicle_type": types.get(episode["track_id"]),
+                # Frame 1 is shown at 0 s, and the last frame stays up for one frame.
+                "start_seconds": round((episode["start_frame"] - 1) / fps, 3),
+                "end_seconds": round(episode["end_frame"] / fps, 3),
+            }
+            for episode in episodes
+        ],
+    }
 
 
 # Re-export for tests that construct paths without a live DB row.

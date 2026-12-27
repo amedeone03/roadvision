@@ -6,6 +6,7 @@ import * as api from './api'
 import { ApiError } from './types'
 import type {
   JobCreateResponse,
+  JobEventsResponse,
   JobStatusResponse,
   JobSummaryResponse,
   SessionResponse,
@@ -24,6 +25,7 @@ vi.mock('./api', async () => {
     createJob: vi.fn(),
     getJob: vi.fn(),
     getJobSummary: vi.fn(),
+    getJobEvents: vi.fn(),
     listJobs: vi.fn(),
     repackageJob: vi.fn(),
   }
@@ -37,6 +39,7 @@ const mockedApi = api as unknown as {
   createJob: ReturnType<typeof vi.fn>
   getJob: ReturnType<typeof vi.fn>
   getJobSummary: ReturnType<typeof vi.fn>
+  getJobEvents: ReturnType<typeof vi.fn>
   listJobs: ReturnType<typeof vi.fn>
   repackageJob: ReturnType<typeof vi.fn>
   artifactUrl: typeof api.artifactUrl
@@ -88,6 +91,12 @@ const summaryFixture: JobSummaryResponse = {
   playback_available: true,
 }
 
+const eventsFixture: JobEventsResponse = {
+  job_id: summaryFixture.job_id,
+  video_duration_seconds: 1,
+  events: [],
+}
+
 async function renderAuthenticatedApp() {
   mockedApi.getSession.mockResolvedValue(authenticatedSession)
   render(<App />)
@@ -104,6 +113,7 @@ describe('RoadVision frontend', () => {
     mockedApi.getJob.mockReset()
     mockedApi.getJobSummary.mockReset()
     mockedApi.getJobSummary.mockResolvedValue(summaryFixture)
+    mockedApi.getJobEvents.mockResolvedValue(eventsFixture)
     mockedApi.listJobs.mockReset()
     mockedApi.listJobs.mockResolvedValue({ jobs: [], total: 0 })
     mockedApi.repackageJob.mockReset()
@@ -331,6 +341,7 @@ describe('Job recovery', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     mockedApi.getJobSummary.mockResolvedValue(summaryFixture)
+    mockedApi.getJobEvents.mockResolvedValue(eventsFixture)
     mockedApi.listJobs.mockResolvedValue({ jobs: [], total: 0 })
     window.history.replaceState(null, '', '/')
   })

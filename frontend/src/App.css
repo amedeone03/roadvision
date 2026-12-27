@@ -42,6 +42,7 @@ input {
 
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 a:focus-visible {
   outline: 3px solid rgba(47, 111, 237, 0.45);
   outline-offset: 2px;
@@ -397,6 +398,128 @@ button:disabled {
   border-radius: 14px;
   background: #0f172a;
   border: 1px solid var(--line);
+}
+
+.episodes {
+  margin-top: 1.25rem;
+}
+
+.episodes h3 {
+  margin: 0;
+}
+
+.episodes > p {
+  margin: 0.35rem 0 0.9rem;
+}
+
+.timeline {
+  position: relative;
+  height: 2.25rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #f8fafc;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+/* Episodes are often shorter than a pixel here, so marks have a minimum width. */
+.timeline-mark {
+  position: absolute;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  min-width: 8px;
+  padding: 0;
+  border-radius: 3px;
+  opacity: 0.75;
+}
+
+.timeline-mark.selected {
+  background: var(--blue-dark);
+  opacity: 1;
+  top: 0;
+  bottom: 0;
+}
+
+.timeline-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.timeline-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.episode-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+  margin: 0.9rem 0;
+}
+
+.episode-filters label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.episode-filters select {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+.episode-filters p {
+  margin: 0 0 0.45rem;
+}
+
+.episode-list {
+  list-style: none;
+  margin: 0;
+  padding: 3px;
+  display: grid;
+  gap: 0.4rem;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.episode-list button {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink);
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.55rem 0.9rem;
+}
+
+.episode-list button:hover {
+  background: var(--blue-soft);
+}
+
+.episode-list button[aria-current] {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.episode-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .metric-grid {
