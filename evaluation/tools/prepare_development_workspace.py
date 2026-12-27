@@ -19,8 +19,8 @@ sys.path.insert(0, str(TOOLS))
 
 from development_subset_audit import load_manifest  # noqa: E402
 
-CVAT_MODULE = Path("/Users/ameboz/cvat/roadvision_import_tasks.py")
-ENV_PATH = Path("/Users/ameboz/.cvat-local/admin.env")
+CVAT_MODULE = Path.home() / "cvat/roadvision_import_tasks.py"
+ENV_PATH = Path.home() / ".cvat-local/admin.env"
 LABELS_PATH = ROOT / "evaluation" / "cvat_labels.json"
 REGISTRY_PATH = ROOT / "evaluation" / "development_subset_tasks.csv"
 MAP_PATH = ROOT / "evaluation" / "development_subset_frame_map.csv"

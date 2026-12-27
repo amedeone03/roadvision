@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tracking_draft import link_tracks, track_structure_issues  # noqa: E402
 
 FRAMES = ROOT / "evaluation" / "annotation_task_frames.csv"
-WEIGHTS = Path("/Users/ameboz/.cvat-local/weights/yolov8m.pt")
+WEIGHTS = Path.home() / ".cvat-local/weights/yolov8m.pt"
 COCO = {0: "person", 1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 FLOOR = 0.35
 MIN_SIDE = 16

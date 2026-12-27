@@ -1,6 +1,6 @@
 # Scripts
 
-The app does not import anything here. Run scripts from the repository root. Most need the private reference drive or earlier files under `runs/`, which are not in Git, so a fresh clone can read them but not rerun them all. `benchmark_pipeline.py` and `build_demo.py` work with [public](../docs/BENCHMARK.md) [recordings](../docs/DEMO.md#footage).
+The app does not import anything here. Run scripts from the repository root. Most need the reference drive (a video found online whose source is unknown, so it is not published) or earlier files under `runs/`. Neither is in Git, so a fresh clone can read them but not rerun them all. `benchmark_pipeline.py` and `build_demo.py` work with [public](../docs/BENCHMARK.md) [recordings](../docs/DEMO.md#footage).
 
 ## Speed
 

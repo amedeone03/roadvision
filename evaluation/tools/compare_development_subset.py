@@ -33,7 +33,7 @@ FRAME_MAP = ROOT / "evaluation" / "development_subset_frame_map.csv"
 MANIFEST = ROOT / "evaluation" / "development_subset_manifest.csv"
 EXPORT_DIR = ROOT / "data" / "evaluation" / "prepared" / "development_subset" / "person_b_comparison"
 AUTOMATED_REPORT = ROOT / "evaluation" / "development_subset_automated_comparison.json"
-ENV_PATH = Path("/Users/ameboz/.cvat-local/admin.env")
+ENV_PATH = Path.home() / ".cvat-local/admin.env"
 EXPECTED = {
     11: "dev39-a-detection",
     12: "dev39-b-detection",
@@ -205,7 +205,7 @@ def _expect(cvat, task_id: int) -> None:
 
 
 def _client():
-    spec = importlib.util.spec_from_file_location("cvat_local", "/Users/ameboz/cvat/roadvision_import_tasks.py")
+    spec = importlib.util.spec_from_file_location("cvat_local", Path.home() / "cvat/roadvision_import_tasks.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     env = module.load_env(ENV_PATH)

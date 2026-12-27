@@ -25,7 +25,7 @@ from subset_remaining_review import CHOICES, SCHEMA  # noqa: E402
 DECISIONS_PATH = ROOT / "evaluation" / "development_subset_person_a_remaining.json"
 FRAME_MAP_PATH = ROOT / "evaluation" / "development_subset_frame_map.csv"
 BACKUP_DIR = ROOT / "data" / "evaluation" / "prepared" / "development_subset" / "backups"
-ENV_PATH = Path("/Users/ameboz/.cvat-local/admin.env")
+ENV_PATH = Path.home() / ".cvat-local/admin.env"
 PERSON_A = {11: ("detection", 24), 13: ("tracking", 15)}
 UNSET = {"", "__undefined__"}
 PRESERVE = (
@@ -212,7 +212,7 @@ def verify_applied(before: dict, after: dict, updates: list[dict], tags: list[di
 
 
 def _client():
-    spec = importlib.util.spec_from_file_location("cvat_local", "/Users/ameboz/cvat/roadvision_import_tasks.py")
+    spec = importlib.util.spec_from_file_location("cvat_local", Path.home() / "cvat/roadvision_import_tasks.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     env = module.load_env(ENV_PATH)

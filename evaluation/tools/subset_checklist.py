@@ -22,14 +22,14 @@ from adjudicate_subset import frame_blockers  # noqa: E402
 
 REGISTRY = ROOT / "evaluation" / "development_subset_tasks.csv"
 FRAME_MAP = ROOT / "evaluation" / "development_subset_frame_map.csv"
-ENV_PATH = Path("/Users/ameboz/.cvat-local/admin.env")
+ENV_PATH = Path.home() / ".cvat-local/admin.env"
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Show unfinished development-subset frames.")
     parser.add_argument("--person", choices=("a", "b"), default="a")
     args = parser.parse_args(argv)
-    spec = importlib.util.spec_from_file_location("cvat_local", "/Users/ameboz/cvat/roadvision_import_tasks.py")
+    spec = importlib.util.spec_from_file_location("cvat_local", Path.home() / "cvat/roadvision_import_tasks.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     env = module.load_env(ENV_PATH)

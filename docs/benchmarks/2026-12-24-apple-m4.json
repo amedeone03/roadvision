@@ -28,7 +28,7 @@
       "container_frames": 600
     },
     "reference-drive": {
-      "description": "The private 1,728-frame drive behind the earlier figures",
+      "description": "A 1,728-frame drive found online, source unknown and not published, behind the earlier figures",
       "sha256": "303083dcd8c1a0d392b9ba16f5ee9331d7126cdfa930000bf4208691edaa6e2d",
       "bytes": 55776629,
       "width": 1920,

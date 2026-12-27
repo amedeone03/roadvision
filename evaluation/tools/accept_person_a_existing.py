@@ -22,7 +22,7 @@ sys.path.insert(0, str(TOOLS))
 
 from metrics import box_iou  # noqa: E402
 
-ENV_PATH = Path("/Users/ameboz/.cvat-local/admin.env")
+ENV_PATH = Path.home() / ".cvat-local/admin.env"
 MAP_PATH = ROOT / "evaluation" / "development_subset_frame_map.csv"
 MANIFEST_PATH = ROOT / "evaluation" / "development_subset_manifest.csv"
 RECORD_PATH = ROOT / "evaluation" / "development_subset_person_a_acceptance.json"
@@ -35,7 +35,7 @@ SHAPE_KEYS = (
 
 
 def client():
-    spec = importlib.util.spec_from_file_location("cvat_local", "/Users/ameboz/cvat/roadvision_import_tasks.py")
+    spec = importlib.util.spec_from_file_location("cvat_local", Path.home() / "cvat/roadvision_import_tasks.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     env = module.load_env(ENV_PATH)

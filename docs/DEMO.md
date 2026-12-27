@@ -42,26 +42,24 @@ python scripts/build_demo.py path/to/2020-04-16_wonju.webm --device cpu
 
 It cuts and blurs the clip, runs the default pipeline, and rewrites [`demo/results/`](../demo/results/). The published results were made on an Apple M4 GPU (`--device mps`). The number of episodes is sensitive to small changes in the picture: earlier versions of the same clip, differing only in blur and compression, gave four or five. Check every close vehicle for readable plates again if you change the clip, the frames or the regions.
 
-## Checked-in portfolio media (v2 presentation)
+## Checked-in portfolio media
 
-Generated on the local Docker stack and stored under [`assets/portfolio/`](../assets/portfolio/):
+Captured on 2026-12-27 from the web app and stored under [`assets/portfolio/`](../assets/portfolio/):
 
 | Asset | Role |
 |---|---|
 | `01-login.png` … `06-downloads.png` | UI stills |
-| `demo-walkthrough.mp4`, `.gif` | 43 s real browser walkthrough of v2.1. The GIF plays in the README |
+| `demo-walkthrough.mp4`, `.gif` | 43 s real browser walkthrough. The GIF plays in the README |
 | `architecture-overview.svg` | Architecture graphic for README |
-
-Older assets kept as-is: `assets/demo.gif`, `assets/limitations.png`.
 
 ### How the walkthrough was captured
 
-1. A separate local Compose stack with empty storage and a throwaway `demo` account, deleted afterwards. The password field shows dots only.
-2. Chrome was driven by a script, which added the captions and the mouse pointer. Everything else is the real app at v2.1.0.
-3. The clip is 8 seconds of the local reference drive. Number plates were blurred before upload, so the results differ slightly from the unblurred drive.
-4. The wait for processing is sped up about 5.6 times and labeled in the video. It ran in Docker on an Apple M4, on the CPU.
+1. The API, worker and interface ran locally [without Docker](DEVELOPMENT.md#run-the-web-app-without-docker), with empty storage and a throwaway `demo` account, deleted afterwards. The password field shows dots only.
+2. Chrome was driven by a script, which added the captions and the mouse pointer. Everything else is the real app.
+3. The clip is the [public demo’s](#footage), a time-lapse. A caption says so while it plays. The run gave the same counts as the saved demo results: 1,430 observations and 4 episodes.
+4. The wait for processing is sped up about 5.8 times and labeled in the video. It ran on an Apple M4 GPU.
 
-The stills come from the earlier v2.0 interface, which had no list of past jobs.
+Earlier media showed a highway video found online whose license is unknown. It was replaced, and `assets/demo.gif` and `assets/limitations.png` were removed for the same reason. Older versions remain in the Git history.
 
 ### Privacy checklist used
 
@@ -70,7 +68,7 @@ The stills come from the earlier v2.0 interface, which had no list of past jobs.
 - [x] No SSH keys, subscription IDs, or Azure portal blades
 - [x] No `.env` contents
 - [x] Disclaimer visible in UI frames
-- [x] No readable number plates in the walkthrough
+- [x] No readable number plates in the walkthrough or the stills
 
 ## Optional longer 60–90s recording (manual)
 

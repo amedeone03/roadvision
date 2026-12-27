@@ -22,13 +22,13 @@ sys.path.insert(0, str(TOOLS))
 
 from metrics import box_iou  # noqa: E402
 
-WEIGHTS = Path("/Users/ameboz/.cvat-local/weights/yolov8m.pt")
+WEIGHTS = Path.home() / ".cvat-local/weights/yolov8m.pt"
 FRAME_MAP = ROOT / "evaluation" / "development_subset_frame_map.csv"
 MANIFEST = ROOT / "evaluation" / "development_subset_manifest.csv"
 PROVENANCE_PATH = ROOT / "evaluation" / "development_subset_automated_second_pass.json"
 PREDICTIONS = ROOT / "data" / "evaluation" / "prepared" / "development_subset" / "automated_second_pass"
 BACKUP_DIR = ROOT / "data" / "evaluation" / "prepared" / "development_subset" / "backups"
-ENV_PATH = Path("/Users/ameboz/.cvat-local/admin.env")
+ENV_PATH = Path.home() / ".cvat-local/admin.env"
 COCO = {0: "person", 1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 CLASSES = [0, 1, 2, 3, 5, 7]
 CONFIDENCE = 0.35
@@ -158,7 +158,7 @@ def with_attributes(rows: list[dict]) -> list[dict]:
 
 
 def _client():
-    spec = importlib.util.spec_from_file_location("cvat_local", "/Users/ameboz/cvat/roadvision_import_tasks.py")
+    spec = importlib.util.spec_from_file_location("cvat_local", Path.home() / "cvat/roadvision_import_tasks.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     env = module.load_env(ENV_PATH)
@@ -255,7 +255,7 @@ def main() -> int:
         "exhaustive": False,
         "exhaustive_scan_tags_added": 0,
         "model": "yolov8m",
-        "weights": str(WEIGHTS),
+        "weights": f"~/{WEIGHTS.relative_to(Path.home()).as_posix()}",
         "weights_sha256": hashlib.sha256(WEIGHTS.read_bytes()).hexdigest(),
         "ultralytics": ultralytics.__version__,
         "confidence": CONFIDENCE,
@@ -269,8 +269,8 @@ def main() -> int:
         "unchanged_tasks": [11, 13],
         "boxes": {role: sum(row["role"] == role for row in rows) for role in ("detection", "tracking")},
         "unresolved": {name: sum(name in row["unresolved"] for row in rows) for name in ("lane_no_independent_evidence", "occlusion_overlap", "truncation_near_border", "difficulty_uncertain")},
-        "predictions": str(prediction_path),
-        "empty_backup": str(BACKUP_DIR / f"task12_before_automated_second_pass_{stamp}.json"),
+        "predictions": prediction_path.relative_to(ROOT).as_posix(),
+        "empty_backup": (BACKUP_DIR.relative_to(ROOT) / f"task12_before_automated_second_pass_{stamp}.json").as_posix(),
         "note": "This pass is an automated second annotator. Restore the empty backup before a human uses jobs 12 and 14.",
     }
     PROVENANCE_PATH.write_text(json.dumps(provenance, indent=2) + "\n")
