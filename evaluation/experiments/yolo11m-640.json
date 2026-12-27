@@ -1,0 +1,385 @@
+{
+ "id": "yolo11m-640",
+ "created": "2026-12-27T20:06:46+00:00",
+ "commit": "1b9b7eb62e14d5c4c5d36ce146d87620ce1d65d7",
+ "dataset": {
+  "name": "Argoverse-HD validation, front center camera",
+  "drives": 24,
+  "frames": 15062,
+  "labels_sha256": "8732b05a6e72a808aebb0153851577d1dd92d2c09f1d9a1548b618ae5842d0d9"
+ },
+ "settings": {
+  "model": "yolo11m.pt",
+  "model_sha256": "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95",
+  "image_size": 640,
+  "confidence": 0.25,
+  "classes": [
+   0,
+   1,
+   2,
+   3,
+   5,
+   7
+  ],
+  "backend": "pytorch",
+  "tracker_sha256": "c1f2aeef5a345a10ca6f8478dfdc039d319d42ccae75f1a9fdc239acc94541b8"
+ },
+ "tracker": [
+  "tracker_type: bytetrack",
+  "track_high_thresh: 0.25",
+  "track_low_thresh: 0.10",
+  "new_track_thresh: 0.40",
+  "track_buffer: 30",
+  "match_thresh: 0.80",
+  "fuse_score: True"
+ ],
+ "device": "mps",
+ "machine": "arm64",
+ "software": {
+  "python": "3.12.16",
+  "torch": "2.15.0",
+  "ultralytics": "8.4.193"
+ },
+ "scores": {
+  "all": {
+   "vehicle": {
+    "hota": 0.528286,
+    "idf1": 0.61615,
+    "mota": 0.505511,
+    "precision": 0.955535,
+    "recall": 0.533952,
+    "fp": 4148,
+    "identity_switches": 600,
+    "ground_truth_boxes": 166942,
+    "ground_truth_tracks": 1032
+   },
+   "car": {
+    "hota": 0.499417,
+    "idf1": 0.594201,
+    "mota": 0.457018,
+    "precision": 0.902805,
+    "recall": 0.518289,
+    "fp": 7606,
+    "identity_switches": 746,
+    "ground_truth_boxes": 136312,
+    "ground_truth_tracks": 882
+   },
+   "bus": {
+    "hota": 0.639967,
+    "idf1": 0.66811,
+    "mota": 0.501942,
+    "precision": 0.92607,
+    "recall": 0.546161,
+    "fp": 494,
+    "identity_switches": 7,
+    "ground_truth_boxes": 11330,
+    "ground_truth_tracks": 33
+   },
+   "truck": {
+    "hota": 0.336057,
+    "idf1": 0.352754,
+    "mota": 0.125596,
+    "precision": 0.658987,
+    "recall": 0.28456,
+    "fp": 2842,
+    "identity_switches": 226,
+    "ground_truth_boxes": 19300,
+    "ground_truth_tracks": 117
+   },
+   "person": {
+    "hota": 0.337097,
+    "idf1": 0.425418,
+    "mota": 0.280258,
+    "precision": 0.889352,
+    "recall": 0.323508,
+    "fp": 1274,
+    "identity_switches": 95,
+    "ground_truth_boxes": 31653,
+    "ground_truth_tracks": 259
+   },
+   "bicycle": {
+    "hota": 0.301574,
+    "idf1": 0.31891,
+    "mota": 0.169715,
+    "precision": 0.818182,
+    "recall": 0.219512,
+    "fp": 48,
+    "identity_switches": 1,
+    "ground_truth_boxes": 984,
+    "ground_truth_tracks": 10
+   },
+   "motorcycle": {
+    "hota": 0.202363,
+    "idf1": 0.361065,
+    "mota": 0.227083,
+    "precision": 0.954545,
+    "recall": 0.240625,
+    "fp": 11,
+    "identity_switches": 2,
+    "ground_truth_boxes": 960,
+    "ground_truth_tracks": 7
+   }
+  },
+  "over_25_px": {
+   "vehicle": {
+    "hota": 0.608351,
+    "idf1": 0.71132,
+    "mota": 0.627996,
+    "precision": 0.956725,
+    "recall": 0.661944,
+    "fp": 3863,
+    "identity_switches": 517,
+    "ground_truth_boxes": 129020,
+    "ground_truth_tracks": 847
+   },
+   "car": {
+    "hota": 0.585533,
+    "idf1": 0.69805,
+    "mota": 0.583865,
+    "precision": 0.902851,
+    "recall": 0.661653,
+    "fp": 7204,
+    "identity_switches": 667,
+    "ground_truth_boxes": 101186,
+    "ground_truth_tracks": 704
+   },
+   "bus": {
+    "hota": 0.66402,
+    "idf1": 0.69957,
+    "mota": 0.540589,
+    "precision": 0.92607,
+    "recall": 0.588213,
+    "fp": 494,
+    "identity_switches": 7,
+    "ground_truth_boxes": 10520,
+    "ground_truth_tracks": 32
+   },
+   "truck": {
+    "hota": 0.352918,
+    "idf1": 0.380069,
+    "mota": 0.140002,
+    "precision": 0.658987,
+    "recall": 0.3172,
+    "fp": 2842,
+    "identity_switches": 226,
+    "ground_truth_boxes": 17314,
+    "ground_truth_tracks": 111
+   },
+   "person": {
+    "hota": 0.364045,
+    "idf1": 0.466375,
+    "mota": 0.318391,
+    "precision": 0.889352,
+    "recall": 0.367526,
+    "fp": 1274,
+    "identity_switches": 95,
+    "ground_truth_boxes": 27862,
+    "ground_truth_tracks": 242
+   },
+   "bicycle": {
+    "hota": 0.306541,
+    "idf1": 0.327303,
+    "mota": 0.17542,
+    "precision": 0.818182,
+    "recall": 0.226891,
+    "fp": 48,
+    "identity_switches": 1,
+    "ground_truth_boxes": 952,
+    "ground_truth_tracks": 10
+   },
+   "motorcycle": {
+    "hota": 0.257335,
+    "idf1": 0.418288,
+    "mota": 0.260979,
+    "precision": 0.952381,
+    "recall": 0.276035,
+    "fp": 11,
+    "identity_switches": 1,
+    "ground_truth_boxes": 797,
+    "ground_truth_tracks": 7
+   }
+  }
+ },
+ "drive_hota": {
+  "vehicle": {
+   "00c561b9-2057-358d-82c6-5b06d76cebcf": 0.454479,
+   "033669d3-3d6b-3d3d-bd93-7985d86653ea": 0.468734,
+   "1d676737-4110-3f7e-bec0-0c90f74c248f": 0.468729,
+   "2d12da1d-5238-3870-bfbc-b281d5e8c1a1": 0.422592,
+   "33737504-3373-3373-3373-633738571776": 0.700353,
+   "39556000-3955-3955-3955-039557148672": 0.619956,
+   "5ab2697b-6e3e-3454-a36a-aba2c6f27818": 0.482234,
+   "5f317f5f-3ce9-355b-acf9-386a8c682252": 0.558124,
+   "64724064-6472-6472-6472-764725145600": 0.42938,
+   "6db21fda-80cd-3f85-b4a7-0aadeb14724d": 0.536705,
+   "70d2aea5-dbeb-333d-b21e-76a7f2f1ba1c": 0.50651,
+   "7d37fc6b-1028-3f6f-b980-adb5fa73021e": 0.594589,
+   "85bc130b-97ae-37fb-a129-4fc07c80cca7": 0.628805,
+   "aeb73d7a-8257-3225-972e-99307b3a5cb0": 0.573983,
+   "b1ca08f1-24b0-3c39-ba4e-d5a92868462c": 0.52185,
+   "c9d6ebeb-be15-3df8-b6f1-5575bea8e6b9": 0.42552,
+   "cb0cba51-dfaf-34e9-a0c2-d931404c3dd8": 0.423291,
+   "cb762bb1-7ce1-3ba5-b53d-13c159b532c8": 0.543953,
+   "cd5bb988-092e-396c-8f33-e30969c98535": 0.616064,
+   "cd64733a-dd8a-3bdf-b46a-b7144226168a": 0.471802,
+   "da734d26-8229-383f-b685-8086e58d1e05": 0.58669,
+   "e9a96218-365b-3ecd-a800-ed2c4c306c78": 0.426593,
+   "f1008c18-e76e-3c24-adcc-da9858fac145": 0.559078,
+   "f9fa3960-537f-3151-a1a3-37a9c0d6d7f7": 0.520114
+  },
+  "person": {
+   "00c561b9-2057-358d-82c6-5b06d76cebcf": 0.0,
+   "033669d3-3d6b-3d3d-bd93-7985d86653ea": 0.308505,
+   "1d676737-4110-3f7e-bec0-0c90f74c248f": 0.33816,
+   "2d12da1d-5238-3870-bfbc-b281d5e8c1a1": 0.763734,
+   "33737504-3373-3373-3373-633738571776": 0.0,
+   "39556000-3955-3955-3955-039557148672": 0.792421,
+   "5ab2697b-6e3e-3454-a36a-aba2c6f27818": 0.304339,
+   "5f317f5f-3ce9-355b-acf9-386a8c682252": 0.382339,
+   "64724064-6472-6472-6472-764725145600": 0.215463,
+   "6db21fda-80cd-3f85-b4a7-0aadeb14724d": 0.201272,
+   "70d2aea5-dbeb-333d-b21e-76a7f2f1ba1c": 0.278136,
+   "7d37fc6b-1028-3f6f-b980-adb5fa73021e": 0.337188,
+   "85bc130b-97ae-37fb-a129-4fc07c80cca7": 0.428595,
+   "aeb73d7a-8257-3225-972e-99307b3a5cb0": 0.138403,
+   "b1ca08f1-24b0-3c39-ba4e-d5a92868462c": null,
+   "c9d6ebeb-be15-3df8-b6f1-5575bea8e6b9": 0.286458,
+   "cb0cba51-dfaf-34e9-a0c2-d931404c3dd8": null,
+   "cb762bb1-7ce1-3ba5-b53d-13c159b532c8": 0.335722,
+   "cd5bb988-092e-396c-8f33-e30969c98535": 0.0,
+   "cd64733a-dd8a-3bdf-b46a-b7144226168a": 0.390016,
+   "da734d26-8229-383f-b685-8086e58d1e05": 0.303735,
+   "e9a96218-365b-3ecd-a800-ed2c4c306c78": 0.670731,
+   "f1008c18-e76e-3c24-adcc-da9858fac145": 0.335833,
+   "f9fa3960-537f-3151-a1a3-37a9c0d6d7f7": null
+  }
+ },
+ "found_by_label_height": {
+  "vehicle": {
+   "up_to_25": {
+    "labeled": 37922,
+    "found": 3747
+   },
+   "25_to_50": {
+    "labeled": 48626,
+    "found": 19097
+   },
+   "50_to_100": {
+    "labeled": 43860,
+    "found": 32576
+   },
+   "over_100": {
+    "labeled": 36534,
+    "found": 33802
+   }
+  },
+  "car": {
+   "up_to_25": {
+    "labeled": 35126,
+    "found": 3711
+   },
+   "25_to_50": {
+    "labeled": 41164,
+    "found": 17622
+   },
+   "50_to_100": {
+    "labeled": 36459,
+    "found": 27623
+   },
+   "over_100": {
+    "labeled": 23563,
+    "found": 21773
+   }
+  },
+  "bus": {
+   "up_to_25": {
+    "labeled": 810,
+    "found": 0
+   },
+   "25_to_50": {
+    "labeled": 1876,
+    "found": 7
+   },
+   "50_to_100": {
+    "labeled": 2067,
+    "found": 259
+   },
+   "over_100": {
+    "labeled": 6577,
+    "found": 5922
+   }
+  },
+  "truck": {
+   "up_to_25": {
+    "labeled": 1986,
+    "found": 0
+   },
+   "25_to_50": {
+    "labeled": 5586,
+    "found": 4
+   },
+   "50_to_100": {
+    "labeled": 5334,
+    "found": 1091
+   },
+   "over_100": {
+    "labeled": 6394,
+    "found": 4397
+   }
+  },
+  "person": {
+   "up_to_25": {
+    "labeled": 3791,
+    "found": 0
+   },
+   "25_to_50": {
+    "labeled": 10507,
+    "found": 418
+   },
+   "50_to_100": {
+    "labeled": 10978,
+    "found": 4412
+   },
+   "over_100": {
+    "labeled": 6377,
+    "found": 5410
+   }
+  },
+  "bicycle": {
+   "up_to_25": {
+    "labeled": 32,
+    "found": 0
+   },
+   "25_to_50": {
+    "labeled": 514,
+    "found": 1
+   },
+   "50_to_100": {
+    "labeled": 232,
+    "found": 29
+   },
+   "over_100": {
+    "labeled": 206,
+    "found": 186
+   }
+  },
+  "motorcycle": {
+   "up_to_25": {
+    "labeled": 163,
+    "found": 11
+   },
+   "25_to_50": {
+    "labeled": 420,
+    "found": 157
+   },
+   "50_to_100": {
+    "labeled": 298,
+    "found": 16
+   },
+   "over_100": {
+    "labeled": 79,
+    "found": 47
+   }
+  }
+ }
+}

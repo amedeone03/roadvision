@@ -46,4 +46,6 @@ They are **not**:
 | Operational | pytest, Vitest, auth 401/CSRF, Docker health, Azure job completed, Range 206 | No |
 | Scientific | IDF1 and HOTA on Argoverse-HD (measured); scores on the project's held-out recordings and adjudicated lane accuracy (not yet) | No. They describe perception quality on the scored recordings only |
 
+CI also compares the detector settings with their [recorded scores](../evaluation/experiments/README.md) and the models' output with a recorded one. It does not measure accuracy: the dataset is not on GitHub.
+
 Passing CI means the software behaves as implemented. It does **not** certify perception quality for vehicles.
