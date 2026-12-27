@@ -60,7 +60,8 @@ def test_published_numeric_defaults():
     assert config.video.output_dir == "runs/final"
     assert config.video.max_frames is None
 
-    assert config.detector.model_path == "yolo11n.pt"
+    assert config.detector.model_path == "yolo11s.pt"
+    assert config.detector.image_size == 960
     assert config.detector.device == "mps"
     assert config.detector.confidence == 0.25
     assert config.detector.classes == (0, 1, 2, 3, 5, 7)
@@ -461,3 +462,13 @@ def test_runtime_paths_reject_a_tracker_file_without_type(tmp_path: Path):
 
     with pytest.raises(ConfigError, match="tracker_type"):
         validate_runtime_paths(load_config(config_path))
+
+
+@pytest.mark.parametrize("size", [0, 16, 650])
+def test_an_image_size_the_model_cannot_use_is_refused(tmp_path, size):
+    path = _write(tmp_path, f"""
+        detector:
+          image_size: {size}
+        """)
+    with pytest.raises(ConfigError, match="multiple of 32"):
+        load_config(path)

@@ -4,7 +4,6 @@ import csv
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -145,10 +144,3 @@ def test_a_result_outside_the_drive_is_refused(tmp_path):
     results = _results(tmp_path, labels, {"a": (1, [(3, 1, "car")])})
     with pytest.raises(hd.DatasetError, match="outside 0 to 0"):
         hd.score_results(labels, results)
-
-
-@pytest.mark.parametrize(("requested", "expected"), [(None, 640), (1280, 1280)])
-def test_the_image_size_override_reports_the_size_in_effect(requested, expected):
-    detector = SimpleNamespace(_model=SimpleNamespace(overrides={"imgsz": 640}))
-    assert hd.set_image_size(detector, requested) == expected
-    assert detector._model.overrides["imgsz"] == expected

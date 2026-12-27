@@ -11,6 +11,7 @@ import csv
 import importlib.util
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -154,6 +155,8 @@ def _predict(frame_rows: list[dict]) -> list[dict]:
     import cv2
 
     config = load_config(CONFIG_PATH)
+    # The published proxy figures belong to this model and input size.
+    config = replace(config, detector=replace(config.detector, model_path="yolo11n.pt", image_size=640))
     require_device(config.detector.device)
     grouped: dict[tuple, list[dict]] = {}
     for row in frame_rows:

@@ -136,6 +136,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Weights or ONNX file. Overrides detector.model_path.",
     )
     run.add_argument(
+        "--image-size",
+        type=int,
+        dest="image_size",
+        help=(
+            "Longer side of the model input in pixels, a multiple of 32. "
+            "Overrides detector.image_size. The onnx-coreml backend ignores it."
+        ),
+    )
+    run.add_argument(
         "--max-frames",
         type=_positive_frames,
         dest="max_frames",
@@ -190,6 +199,9 @@ def apply_overrides(
 
     if getattr(args, "model", None) is not None:
         detector = replace(detector, model_path=str(args.model))
+
+    if getattr(args, "image_size", None) is not None:
+        detector = replace(detector, image_size=args.image_size)
 
     output = config.output
 

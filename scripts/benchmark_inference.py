@@ -36,6 +36,7 @@ from roadvision.pipeline import require_device  # noqa: E402
 
 
 IMGSZ = 640
+MODEL_PATH = "yolo11n.pt"
 IOU = 0.7
 DEFAULT_FRAMES = 100
 WARMUP_FRAMES = 1
@@ -181,11 +182,11 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def settings_from_defaults() -> BenchmarkSettings:
-    """Use the application defaults without reading a profiled run."""
+    """Use the application defaults, with the model this benchmark was made for."""
 
     config = RoadVisionConfig()
     return BenchmarkSettings(
-        model_path=config.detector.model_path,
+        model_path=MODEL_PATH,
         device=config.detector.device,
         confidence=config.detector.confidence,
         classes=tuple(config.detector.classes),

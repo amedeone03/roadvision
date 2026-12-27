@@ -2,7 +2,7 @@
 
 Argoverse-HD gives RoadVision detection and tracking labels that nobody on this project drew. It adds 2D boxes and track ids to the front camera of Argoverse 1.1. We use its validation set: 24 city drives, 15,062 frames at 30 fps, 1920×1200 pixels.
 
-**RoadVision was scored on it on 25 December 2026.** Most vehicle and person boxes it reports are right (precision 0.928 and 0.859), but it misses 61% of the labeled vehicle boxes and 82% of the labeled person boxes. See [Results](#results).
+**RoadVision v2.1 was scored on it on 25 December 2026.** Most vehicle and person boxes it reports are right (precision 0.928 and 0.859), but it misses 61% of the labeled vehicle boxes and 82% of the labeled person boxes. See [Results](#results). [A bigger model with a larger input](#larger-inputs-and-bigger-models), scored on 27 December, misses 43% and 62%. It is now the default.
 
 ## Terms
 
@@ -29,14 +29,14 @@ No account is needed.
 Use the application environment. `LABELS` is `Argoverse-HD/annotations/val.json` and `IMAGES` is `argoverse-tracking/val`. The output folder must be new, and `runs/` is ignored by Git.
 
 ```bash
-python evaluation/tools/argoverse_hd.py run --labels LABELS --images IMAGES --output runs/argoverse_hd/baseline
+python evaluation/tools/argoverse_hd.py run --labels LABELS --images IMAGES --output runs/argoverse_hd/baseline --model yolo11n.pt --image-size 640
 ```
 
 ```bash
 python evaluation/tools/argoverse_hd.py score --labels LABELS --results runs/argoverse_hd/baseline
 ```
 
-`run` uses the pipeline's own `YoloByteTrack` class and `configs/roadvision.yaml`, with a new model and tracker for each drive. `run.json` records the commit, model and label checksums, settings, and software versions.
+`run` uses the pipeline's own `YoloByteTrack` class and `configs/roadvision.yaml`, with a new model and tracker for each drive. The last two options select the v2.1 model that the first results describe. Without them, the current default runs. `run.json` records the commit, model and label checksums, settings, and software versions.
 
 ## Scoring rules
 
@@ -213,7 +213,22 @@ The Mac changed from mains to battery power during the GPU runs, and 3 of the 25
 - **The smallest objects are still mostly missed.** No configuration finds more than 33.0% of vehicles, or 0.9% of people, up to 25 pixels tall.
 - **Very large inputs have a cost for the nano model.** At 1920 it finds fewer vehicles over 100 pixels tall than the baseline does.
 
-The application still uses `yolo11n` at 640. More tracked boxes would also change its lane association and approach-evidence output, which was not examined. These scores were not repeated with TrackEval; the scoring code is unchanged since that check.
+The application now uses `yolo11s` at 960 by default. `ROADVISION_DETECTOR=nano-640` gives the web worker the earlier model, and `--model yolo11n.pt --image-size 640` does so on the command line. These scores were not repeated with TrackEval; the scoring code is unchanged since that check.
+
+### Effect on approach-evidence episodes
+
+No labels exist for these episodes, so this shows what changed, not which result is right. Both models ran on the same two recordings:
+
+| Recording | Model | Tracked boxes | Episodes |
+|---|---|---|---|
+| Public clip, 600 frames | `yolo11n` at 640 | 836 | 2 |
+| Public clip, 600 frames | `yolo11s` at 960 | 1,349 | 3 |
+| Private drive, 1,728 frames | `yolo11n` at 640 | 2,656 | 8 |
+| Private drive, 1,728 frames | `yolo11s` at 960 | 5,258 | 5 |
+
+- Six of the ten earlier episodes still overlap an episode on the same object. The other four, all on the private drive, are gone.
+- In three of those four, the new model tracks the same vehicle but its box does not grow. In the fourth, no growth value is available yet for those frames.
+- Two episodes are new. In both, the earlier model tracked the same vehicle but recorded no confirmed episode in those frames.
 
 ## Limits to state beside any score
 

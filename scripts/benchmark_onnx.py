@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     config = RoadVisionConfig()
-    weights = args.weights or Path(config.detector.model_path)
+    weights = args.weights or Path("yolo11n.pt")
     video = args.video or Path(config.video.input_path)
     output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)

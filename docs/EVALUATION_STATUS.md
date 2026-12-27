@@ -7,7 +7,7 @@ RoadVision separates **operational tests** (API, worker, auth, Docker, CI) from 
 - Frozen independent evaluation dataset preparation (`independent-0.1.0-freeze-1` manifests and protocols under `evaluation/`)
 - Annotation and quality-control tooling (CVAT workflows, QC scripts)
 - Metric calculation infrastructure for a development subset
-- Detection and tracking scores on the public Argoverse-HD validation set, with metrics that match TrackEval ([argoverse_hd.md](../evaluation/argoverse_hd.md)). At IoU 0.50, vehicles score HOTA 0.427, precision 0.928 and recall 0.390, and people score HOTA 0.231, precision 0.859 and recall 0.177
+- Detection and tracking scores on the public Argoverse-HD validation set, with metrics that match TrackEval ([argoverse_hd.md](../evaluation/argoverse_hd.md)). At IoU 0.50, the v2.1 model scores: vehicles HOTA 0.427, precision 0.928 and recall 0.390, people HOTA 0.231, precision 0.859 and recall 0.177. The current default scores: vehicles HOTA 0.538, precision 0.943 and recall 0.568, people HOTA 0.369, precision 0.835 and recall 0.384, not repeated with TrackEval
 - Model-assisted development evaluation and proxy diagnostics
 - Exploratory Phase 7 audit notes on a small manually reviewed set ([phase7_evaluation.md](research/phase7_evaluation.md), [phase8_integration.md](research/phase8_integration.md))
 

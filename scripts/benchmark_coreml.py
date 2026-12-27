@@ -426,7 +426,7 @@ def run_pipeline_spot_check(benchmark, video: Path, artifact: Path, output_dir: 
             output_dir=str(output_dir),
             max_frames=frames,
         ),
-        detector=replace(config.detector, model_path=str(artifact), device="cpu"),
+        detector=replace(config.detector, model_path=str(artifact), image_size=640, device="cpu"),
     )
     from roadvision.pipeline import run_video
 

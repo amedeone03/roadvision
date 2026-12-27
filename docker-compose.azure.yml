@@ -26,6 +26,9 @@ services:
     cpus: 1.50
     environment:
       ROADVISION_WORKER_DEVICE: cpu
+      # The faster model. With small-960, a 10-minute video may not finish
+      # within the one-hour job limit on this VM size (estimated, not measured).
+      ROADVISION_DETECTOR: ${ROADVISION_DETECTOR:-nano-640}
       # Worker flock already serializes processing; keep a single replica.
     # One container instance only — do not scale the worker service.
 

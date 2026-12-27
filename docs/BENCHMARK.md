@@ -1,5 +1,7 @@
 # Speed benchmark
 
+The figures on this page were measured with `yolo11n.pt` at 640 pixels, the default until 27 December 2026. The current default is slower: see the [model comparison](../evaluation/argoverse_hd.md#speed). To measure the old one, set `model` and `image_size` in a copy of the plan, or `ROADVISION_DETECTOR: nano-640` under `environment` for worker jobs.
+
 One command measures the pipeline and the web worker several times and saves a raw JSON file. The report is generated from that file alone. This measures speed, not detection accuracy.
 
 ## Results on 24 December 2026
@@ -41,7 +43,7 @@ The container had the worker limits of `docker-compose.azure.yml`: a 1.5 CPU quo
 
 ## Run it
 
-The benchmark needs FFmpeg, the project’s Python environment and `yolo11n.pt` in the repository root.
+The benchmark needs FFmpeg, the project’s Python environment and `yolo11s.pt` and `yolo11n.pt` in the repository root.
 
 1. Download the source video, [2020-04-16 원주시 도로주행.webm](https://commons.wikimedia.org/wiki/File:2020-04-16_%EC%9B%90%EC%A3%BC%EC%8B%9C_%EB%8F%84%EB%A1%9C%EC%A3%BC%ED%96%89.webm) by Choi Kwang-mo, CC0 1.0. It is not committed, because plates and people are visible.
 2. Cut the public clip. The command checks the source checksum, then encodes source frames 901–1500 as H.264, 1920×1080 at 24 FPS.
@@ -68,7 +70,7 @@ With FFmpeg 9.1 the clip’s SHA-256 is `593112c7b7d71d7123ef878508afddd2a308a4e
 
 ## Compare two versions
 
-Clone the repository once per version, check out the commit, and copy `yolo11n.pt` into each clone. In a copy of the plan, give each configuration a `checkout` folder. The versions then take turns in one run, and the report says whether they wrote the same observations and events. `environment` sets variables, such as `OMP_NUM_THREADS`, for one configuration.
+Clone the repository once per version, check out the commit, and copy both model files into each clone. In a copy of the plan, give each configuration a `checkout` folder. The versions then take turns in one run, and the report says whether they wrote the same observations and events. `environment` sets variables, such as `OMP_NUM_THREADS`, for one configuration.
 
 ## What is measured
 

@@ -236,6 +236,8 @@ set -a && source .env && set +a
 python -m backend.check_auth_config
 ```
 
+`ROADVISION_DETECTOR=nano-640` is the default here. `small-960` finds more small and distant road users, but a 10-minute video may then exceed the one-hour job limit. That is an estimate from the v2.0 run on this VM (6.98 frames per second) and the slowdown on a Mac’s CPU, not a measurement. If you choose it, lower `ROADVISION_MAX_VIDEO_SECONDS` to about 300.
+
 Tunnel-first trusted origins:
 
 ```bash

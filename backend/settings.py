@@ -32,6 +32,16 @@ WORKER_JOB_TIMEOUT_SECONDS = int(os.environ.get("ROADVISION_WORKER_JOB_TIMEOUT_S
 # Optional CLI device override for the worker (cpu, mps, or cuda). Empty keeps RoadVision defaults.
 WORKER_DEVICE = os.environ.get("ROADVISION_WORKER_DEVICE", "").strip()
 
+# Model file and input size of each detector the worker can use. The container
+# entrypoint downloads and checks the same files.
+DETECTORS = {
+    "small-960": ("yolo11s.pt", 960),
+    "nano-640": ("yolo11n.pt", 640),
+}
+DETECTOR = os.environ.get("ROADVISION_DETECTOR", "").strip() or "small-960"
+if DETECTOR not in DETECTORS:
+    raise ValueError(f"ROADVISION_DETECTOR must be one of {', '.join(DETECTORS)}")
+
 # Browser-compatible H.264 packaging (FFmpeg). Required before a new job is marked completed.
 FFMPEG_BIN = os.environ.get("ROADVISION_FFMPEG_BIN", "ffmpeg")
 FFPROBE_BIN = os.environ.get("ROADVISION_FFPROBE_BIN", "ffprobe")

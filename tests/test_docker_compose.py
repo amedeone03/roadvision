@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
 import yaml
+
+from backend import settings
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_PATH = ROOT / "docker-compose.yml"
@@ -125,6 +128,8 @@ def test_azure_compose_overlay_keeps_localhost_and_limits():
         assert "mem_limit" in services[name]
     worker_env = services["worker"].get("environment") or {}
     assert worker_env.get("ROADVISION_WORKER_DEVICE") == "cpu"
+    # A small VM is too slow for the default model on long videos.
+    assert worker_env.get("ROADVISION_DETECTOR") == "${ROADVISION_DETECTOR:-nano-640}"
     api_env = services["api"].get("environment") or {}
     assert "ROADVISION_MAX_ACTIVE_JOBS" in api_env
     text = AZURE_COMPOSE_PATH.read_text(encoding="utf-8")
@@ -196,7 +201,11 @@ def test_api_dockerfile_excludes_torch():
 
 def test_missing_model_handled_by_entrypoint():
     script = (ROOT / "docker" / "entrypoint-worker.sh").read_text(encoding="utf-8")
-    assert "/models/yolo11n.pt" in script
+    assert "MODEL=/models/$MODEL_FILE" in script
+    # The entrypoint must provide exactly the models that the worker can ask for.
+    provided = re.findall(r"^  ([a-z]+-\d+)\)\n    MODEL_FILE=(\S+)\n    MODEL_SHA256=[0-9a-f]{64}$", script, re.M)
+    assert dict(provided) == {name: model for name, (model, _size) in settings.DETECTORS.items()}
+    assert f"ROADVISION_DETECTOR:-{settings.DETECTOR}" in script
     # The download must be checked before anything loads it.
     assert "sha256sum -c" in script
     assert "YOLO(" not in script

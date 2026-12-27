@@ -1,7 +1,7 @@
 # Speed of larger inputs and bigger models. See evaluation/argoverse_hd.md.
 #
-# The sized model files come from scripts/set_model_image_size.py. Their
-# weights equal the published ones; only the stored input size differs.
+# The results of 27 December 2026 were measured before the application had an
+# input size setting, with copies of the model files that stored the size.
 
 runs: 5
 cooldown_seconds: 15
@@ -18,68 +18,82 @@ configurations:
     video: public-clip
     device: mps
     model: yolo11n.pt
+    image_size: 640
   - name: mps-n-960
     kind: pipeline
     video: public-clip
     device: mps
-    model: runs/models/sized/yolo11n-960.pt
+    model: yolo11n.pt
+    image_size: 960
   - name: mps-n-1280
     kind: pipeline
     video: public-clip
     device: mps
-    model: runs/models/sized/yolo11n-1280.pt
+    model: yolo11n.pt
+    image_size: 1280
   - name: mps-n-1920
     kind: pipeline
     video: public-clip
     device: mps
-    model: runs/models/sized/yolo11n-1920.pt
+    model: yolo11n.pt
+    image_size: 1920
   - name: mps-s-960
     kind: pipeline
     video: public-clip
     device: mps
-    model: runs/models/sized/yolo11s-960.pt
+    model: yolo11s.pt
+    image_size: 960
   - name: mps-s-1280
     kind: pipeline
     video: public-clip
     device: mps
-    model: runs/models/sized/yolo11s-1280.pt
+    model: yolo11s.pt
+    image_size: 1280
   - name: mps-m-640
     kind: pipeline
     video: public-clip
     device: mps
-    model: runs/models/sized/yolo11m-640.pt
+    model: runs/models/yolo11m.pt
+    image_size: 640
   - name: mps-m-960
     kind: pipeline
     video: public-clip
     device: mps
-    model: runs/models/sized/yolo11m-960.pt
+    model: runs/models/yolo11m.pt
+    image_size: 960
   - name: mps-m-1280
     kind: pipeline
     video: public-clip
     device: mps
-    model: runs/models/sized/yolo11m-1280.pt
+    model: runs/models/yolo11m.pt
+    image_size: 1280
   - name: cpu-n-640
     kind: pipeline
     video: public-clip
     device: cpu
     model: yolo11n.pt
+    image_size: 640
   - name: cpu-n-960
     kind: pipeline
     video: public-clip
     device: cpu
-    model: runs/models/sized/yolo11n-960.pt
+    model: yolo11n.pt
+    image_size: 960
   - name: cpu-n-1280
     kind: pipeline
     video: public-clip
     device: cpu
-    model: runs/models/sized/yolo11n-1280.pt
+    model: yolo11n.pt
+    image_size: 1280
   - name: cpu-s-960
     kind: pipeline
     video: public-clip
     device: cpu
-    model: runs/models/sized/yolo11s-960.pt
+    model: yolo11s.pt
+    image_size: 960
   - name: cpu-m-640
     kind: pipeline
     video: public-clip
     device: cpu
-    model: runs/models/sized/yolo11m-640.pt
+    model: runs/models/yolo11m.pt
+    image_size: 640

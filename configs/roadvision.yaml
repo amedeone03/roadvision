@@ -9,7 +9,10 @@ video:
   max_frames: null
 
 detector:
-  model_path: yolo11n.pt
+  # For about 2.4 times the speed on a CPU, and fewer objects found:
+  # yolo11n.pt with image_size 640. See evaluation/argoverse_hd.md.
+  model_path: yolo11s.pt
+  image_size: 960
   device: mps
   confidence: 0.25
   classes: [0, 1, 2, 3, 5, 7]

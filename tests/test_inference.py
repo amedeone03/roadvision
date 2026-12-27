@@ -29,7 +29,7 @@ def test_default_backend_is_pytorch():
 
     assert config.detector.backend == "pytorch"
     assert checked_in.detector.backend == "pytorch"
-    assert config.detector.model_path == "yolo11n.pt"
+    assert config.detector.model_path == "yolo11s.pt"
     assert config.detector.device == "mps"
 
 
@@ -55,7 +55,7 @@ def test_existing_cli_command_keeps_pytorch(monkeypatch, tmp_path, capsys):
 
     assert status == 1
     assert calls[0].detector.backend == "pytorch"
-    assert calls[0].detector.model_path == "yolo11n.pt"
+    assert calls[0].detector.model_path == "yolo11s.pt"
     assert main(["run", "--help"]) == 0
     help_text = capsys.readouterr().out
     assert "--backend" in help_text
